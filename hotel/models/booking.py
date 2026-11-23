@@ -6,7 +6,7 @@ from typing import Any
 from hotel.models.enums import BookingStatus
 from hotel.models.service import ServiceUsage
 from hotel.utils.exceptions import BusinessRuleError, ValidationError
-from hotel.utils.formatter import format_date, format_money
+from hotel.utils.format_utils import format_date, format_money
 from hotel.utils.validators import parse_date, validate_date_range, validate_id
 
 

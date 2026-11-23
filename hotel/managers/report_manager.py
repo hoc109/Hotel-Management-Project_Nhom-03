@@ -3,7 +3,7 @@
 import csv
 from collections import defaultdict
 from collections.abc import Callable
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from hotel.managers.booking_manager import BookingManager
@@ -12,7 +12,7 @@ from hotel.managers.room_manager import RoomManager
 from hotel.models.booking import Booking
 from hotel.models.enums import BookingStatus, RoomStatus
 from hotel.utils.exceptions import ValidationError
-from hotel.utils.formatter import format_date
+from hotel.utils.format_utils import format_date
 
 
 class ReportManager:
@@ -77,12 +77,13 @@ class ReportManager:
         rooms = self.__rooms.list_all()
         total = len(rooms)
         occupied = sum(1 for r in rooms if r.status == RoomStatus.OCCUPIED)
+        cleaning = sum(1 for r in rooms if r.status == RoomStatus.CLEANING)
         maintenance = sum(1 for r in rooms if r.status == RoomStatus.MAINTENANCE)
-        available = total - occupied - maintenance
+        available = total - occupied - cleaning - maintenance
         operating = total - maintenance
         return {
-            "total": total, "occupied": occupied, "maintenance": maintenance,
-            "available": available,
+            "total": total, "occupied": occupied, "cleaning": cleaning,
+            "maintenance": maintenance, "available": available,
             "rate_total": occupied / total if total else 0.0,
             "rate_operating": occupied / operating if operating else 0.0,
         }
@@ -98,6 +99,35 @@ class ReportManager:
 
     def bookings_on(self, day: date, mode: str = "staying") -> list[Booking]:
         return self.__bookings.bookings_on(day, mode)
+
+    def dashboard_summary(self, days: int = 14) -> dict:
+        """Tổng hợp toàn bộ KPI và chuỗi số liệu biểu đồ cho Dashboard."""
+        today = self.__today()
+        month_start = today.replace(day=1)
+        span = max(1, days)
+        range_start = today - timedelta(days=span - 1)
+        daily_totals: dict[date, float] = defaultdict(float)
+        for booking in self.completed_bookings(range_start, today):
+            day = booking.checked_out_on or booking.check_out
+            daily_totals[day] += booking.amount_due
+        revenue_daily = [
+            (range_start + timedelta(days=offset), daily_totals[range_start + timedelta(days=offset)])
+            for offset in range(span)
+        ]
+        return {
+            "today": today,
+            "occupancy": self.occupancy(),
+            "occupancy_by_type": self.occupancy_by_type(),
+            "check_ins_today": self.__bookings.ready_for_check_in(today),
+            "check_outs_today": self.bookings_on(today, "check_out"),
+            "staying_now": self.__bookings.search_by_status(BookingStatus.CHECKED_IN),
+            "revenue_today": self.total_revenue(today, today),
+            "revenue_month": self.total_revenue(month_start, today),
+            "revenue_all": self.total_revenue(),
+            "revenue_by_type": self.revenue_by_room_type(),
+            "revenue_by_month": self.revenue_by_month(),
+            "revenue_daily": revenue_daily,
+        }
 
     # -------------------------------------------------------------- xuất CSV
     EXPORT_KINDS = {

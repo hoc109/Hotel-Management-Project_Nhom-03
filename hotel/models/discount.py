@@ -50,6 +50,10 @@ class LoyaltyDiscount(DiscountPolicy):
         self.__discount = discount
 
     @property
+    def min_stays(self) -> int:
+        return self.__min_stays
+
+    @property
     def name(self) -> str:
         return "Ưu đãi khách thân thiết"
 
@@ -69,6 +73,14 @@ class DiscountCalculator:
     @property
     def max_rate(self) -> float:
         return self.__max_rate
+
+    @property
+    def loyalty_min_stays(self) -> int:
+        """Ngưỡng số lượt đã trả phòng để tính khách thân thiết."""
+        for policy in self.__policies:
+            if isinstance(policy, LoyaltyDiscount):
+                return policy.min_stays
+        return 3
 
     def details(self, nights: int, completed_stays: int) -> list[tuple[str, float]]:
         """Các chính sách được áp dụng (tên, tỷ lệ) – gọi đa hình ``rate()``."""

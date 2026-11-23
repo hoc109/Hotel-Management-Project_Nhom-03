@@ -7,10 +7,10 @@ from hotel.models.enums import Permission, RoomStatus
 from hotel.models.room import DeluxeRoom, RoomFactory, StandardRoom, SuiteRoom
 from hotel.ui.base_screen import BaseScreen
 from hotel.ui.menu import MenuItem
-from hotel.ui.views import show_rooms
+from hotel.ui.views import ROOM_HEADERS, show_rooms
 from hotel.utils.exceptions import ValidationError
-from hotel.utils.formatter import (format_money, print_info, print_success, print_table,
-                                   print_warning)
+from hotel.utils.formatter import (format_date, format_money, print_info, print_success,
+                                   print_table, print_warning)
 from hotel.utils.input_helper import (ask, ask_choice, ask_date, ask_float, ask_int,
                                       ask_sort_order, confirm)
 from hotel.utils.validators import (validate_id, validate_non_negative_money,
@@ -34,9 +34,11 @@ class RoomScreen(BaseScreen):
             MenuItem("4", "Hiển thị danh sách phòng", self.list_rooms),
             MenuItem("5", "Tìm kiếm phòng", self.search_rooms),
             MenuItem("6", "Sắp xếp phòng", self.sort_rooms),
-            MenuItem("7", "Tra cứu phòng trống theo khoảng ngày", self.find_available),
+            MenuItem("7", "Lọc phòng trống theo khoảng ngày", self.find_available),
             MenuItem("8", "Minh họa đa hình: tính tiền N đêm cho mọi loại phòng",
                      self.polymorphism_demo),
+            MenuItem("9", "Xác nhận đã dọn phòng (Đang dọn dẹp → Trống)",
+                     self.mark_cleaned, Permission.MANAGE_BOOKINGS),
         ]
 
     # ------------------------------------------------------------------ nhập
@@ -63,19 +65,20 @@ class RoomScreen(BaseScreen):
         status = RoomStatus.MAINTENANCE if ask_choice(
             "Trạng thái ban đầu", {"1": "Trống", "2": "Bảo trì"}, default="1") == "2" \
             else RoomStatus.AVAILABLE
+        kwargs: dict = {}
         if type_key == "standard":
-            service = ask("Dịch vụ cơ bản miễn phí", default=StandardRoom.DEFAULT_BASIC_SERVICE,
-                          validator=lambda s: validate_required(s, "Dịch vụ cơ bản"))
-            room = StandardRoom(room_id, number, price, status, service)
+            kwargs["basic_service"] = ask(
+                "Dịch vụ cơ bản miễn phí", default=StandardRoom.DEFAULT_BASIC_SERVICE,
+                validator=lambda s: validate_required(s, "Dịch vụ cơ bản"))
         else:
-            fee = ask("Phụ phí dịch vụ cao cấp/đêm (VNĐ)",
-                      validator=lambda s: validate_non_negative_money(s, "Phụ phí"))
-            if type_key == "deluxe":
-                room = DeluxeRoom(room_id, number, price, status, fee)
-            else:
-                butler = ask("Phí quản gia/lượt ở (VNĐ)",
-                             validator=lambda s: validate_non_negative_money(s, "Phí quản gia"))
-                room = SuiteRoom(room_id, number, price, status, fee, butler)
+            kwargs["extra_service_fee"] = ask(
+                "Phụ phí dịch vụ cao cấp/đêm (VNĐ)",
+                validator=lambda s: validate_non_negative_money(s, "Phụ phí"))
+            if type_key == "suite":
+                kwargs["butler_fee"] = ask(
+                    "Phí quản gia/lượt ở (VNĐ)",
+                    validator=lambda s: validate_non_negative_money(s, "Phí quản gia"))
+        room = RoomFactory.create(type_key, room_id, number, price, status, **kwargs)
         self._hotel.add_room(room)
         print_success(f"Đã thêm phòng {room.room_number} ({room.room_id}).")
         show_rooms([room], title="Phòng vừa thêm")
@@ -98,11 +101,20 @@ class RoomScreen(BaseScreen):
         if room.status == RoomStatus.OCCUPIED:
             print_warning("Phòng đang có khách nên không thể đổi trạng thái.")
         else:
-            current = "2" if room.status == RoomStatus.MAINTENANCE else "1"
-            status = ask_choice("Trạng thái", {"1": "Trống", "2": "Bảo trì"}, default=current)
-            if status != current:
-                changes["status"] = (RoomStatus.MAINTENANCE if status == "2"
-                                     else RoomStatus.AVAILABLE).value
+            status_map = {
+                "1": RoomStatus.AVAILABLE,
+                "2": RoomStatus.CLEANING,
+                "3": RoomStatus.MAINTENANCE,
+            }
+            reverse_map = {val: key for key, val in status_map.items()}
+            current = reverse_map.get(room.status, "1")
+            choice = ask_choice(
+                "Trạng thái",
+                {"1": "Trống", "2": "Đang dọn dẹp", "3": "Bảo trì"},
+                default=current,
+            )
+            if choice != current:
+                changes["status"] = status_map[choice].value
         if isinstance(room, StandardRoom):
             service = ask("Dịch vụ cơ bản", default=room.basic_service,
                           validator=lambda s: validate_required(s, "Dịch vụ cơ bản"))
@@ -198,14 +210,32 @@ class RoomScreen(BaseScreen):
 
     # ------------------------------------------------------ 7. Phòng trống
     def find_available(self) -> None:
+        print_info("Lọc phòng trống theo khoảng ngày (gõ 'q' để hủy).")
         today = self._hotel.today()
-        check_in = ask_date("Ngày nhận phòng", default=today)
-        check_out = ask_date("Ngày trả phòng", default=check_in + timedelta(days=1))
-        rooms = self._hotel.bookings.available_rooms(check_in, check_out)
+        check_in = ask_date("Ngày nhận phòng (check-in)", default=today)
+        if check_in < today:
+            print_warning(f"Lưu ý: ngày nhận phòng đang trước hôm nay ({format_date(today)}).")
+        while True:
+            check_out = ask_date("Ngày trả phòng (check-out, trùng ngày nhận = 1 đêm)",
+                                 default=check_in + timedelta(days=1))
+            if check_out >= check_in:
+                break
+            print_warning("Ngày trả phòng không được trước ngày nhận phòng. Vui lòng nhập lại.")
+        type_choice = ask_choice("Lọc theo loại phòng",
+                                 {"0": "Tất cả loại phòng", **ROOM_TYPE_MENU}, default="0")
+        room_type = None if type_choice == "0" else ROOM_TYPE_OPTIONS[type_choice]
+        rooms = self._hotel.rooms.sort_rooms(
+            "number", rooms=self._hotel.bookings.available_rooms(check_in, check_out, room_type))
         nights = Booking.count_nights(check_in, check_out)
-        show_rooms(self._hotel.rooms.sort_rooms("number", rooms=rooms),
-                   title=f"Phòng có thể đặt ({nights} đêm)",
-                   empty="Không còn phòng trống trong khoảng thời gian này.")
+        suffix = f" – loại {RoomFactory.type_label(room_type)}" if room_type else ""
+        headers = [*ROOM_HEADERS, f"Dự tính ({nights} đêm)"]
+        rows = [r.to_row() + [format_money(r.calculate_cost(nights))] for r in rooms]
+        print_table(
+            headers, rows,
+            title=f"PHÒNG TRỐNG SẴN SÀNG PHỤC VỤ: {format_date(check_in)} → "
+                  f"{format_date(check_out)} ({nights} đêm){suffix}",
+            empty_message="Không còn phòng trống trong khoảng thời gian này.",
+        )
 
     # -------------------------------------------------------- 8. Đa hình
     def polymorphism_demo(self) -> None:
@@ -221,3 +251,19 @@ class RoomScreen(BaseScreen):
                      "calculate_cost()"], rows,
                     title=f"ĐA HÌNH: room.calculate_cost({nights}) trên từng loại phòng",
                     empty_message="Chưa có phòng nào.")
+
+    # ---------------------------------------------------- 9. Xác nhận đã dọn
+    def mark_cleaned(self) -> None:
+        cleaning = self._hotel.rooms.sort_rooms(
+            "number", rooms=self._hotel.rooms.search_by_status(RoomStatus.CLEANING))
+        show_rooms(cleaning, title="Phòng đang chờ dọn dẹp",
+                   empty="Hiện không có phòng nào đang dọn dẹp.")
+        if not cleaning:
+            return
+        room = self.ask_existing(
+            self._hotel.rooms, "Nhập mã phòng đã dọn xong",
+            lambda r: None if r.status == RoomStatus.CLEANING else
+            f"Phòng {r.room_number} đang '{r.status.label}' (không ở trạng thái 'Đang dọn dẹp').",
+        )
+        updated = self._hotel.mark_room_cleaned(room.room_id)
+        print_success(f"Phòng {updated.room_number} ({updated.room_id}) đã dọn xong → chuyển sang 'Trống'.")

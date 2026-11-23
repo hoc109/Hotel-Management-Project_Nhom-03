@@ -3,7 +3,7 @@
 from datetime import date
 from typing import Any
 
-from hotel.utils.formatter import format_date, format_money
+from hotel.utils.format_utils import format_date, format_money
 from hotel.utils.validators import (parse_date, validate_id, validate_int,
                                     validate_positive_money, validate_required)
 

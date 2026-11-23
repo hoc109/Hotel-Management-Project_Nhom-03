@@ -16,7 +16,7 @@ from typing import Any
 
 from hotel.models.enums import RoomStatus
 from hotel.utils.exceptions import ValidationError
-from hotel.utils.formatter import format_money
+from hotel.utils.format_utils import format_money
 from hotel.utils.validators import (validate_id, validate_non_negative_money,
                                     validate_positive_money, validate_required,
                                     validate_room_number)
@@ -311,6 +311,23 @@ class RoomFactory:
         """Tên hiển thị của một khóa loại phòng."""
         labels = {"standard": "Tiêu chuẩn", "deluxe": "Cao cấp", "suite": "Suite"}
         return labels.get(room_type, room_type)
+
+    @classmethod
+    def create(cls, room_type: str, room_id: str, room_number: str,
+               price_per_night: float,
+               status: RoomStatus | str = RoomStatus.AVAILABLE, *,
+               basic_service: str = StandardRoom.DEFAULT_BASIC_SERVICE,
+               extra_service_fee: float = 0, butler_fee: float = 0) -> Room:
+        """Tạo đối tượng phòng đúng lớp con từ loại phòng và thông số nhập."""
+        normalized = str(room_type or "").strip().lower()
+        if normalized == StandardRoom.ROOM_TYPE:
+            return StandardRoom(room_id, room_number, price_per_night, status, basic_service)
+        if normalized == DeluxeRoom.ROOM_TYPE:
+            return DeluxeRoom(room_id, room_number, price_per_night, status, extra_service_fee)
+        if normalized == SuiteRoom.ROOM_TYPE:
+            return SuiteRoom(room_id, room_number, price_per_night, status,
+                             extra_service_fee, butler_fee)
+        raise ValidationError(f"Loại phòng '{room_type}' không hợp lệ.")
 
     @classmethod
     def from_dict(cls, data: dict) -> Room:

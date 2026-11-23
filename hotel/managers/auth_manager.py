@@ -1,4 +1,7 @@
-"""Quản lý tài khoản, đăng nhập và kiểm tra quyền."""
+"""Quản lý tài khoản, đăng nhập và kiểm tra quyền (hỗ trợ đa phiên ContextVar)."""
+
+import contextlib
+import contextvars
 
 from hotel.managers.base_manager import BaseManager
 from hotel.models.enums import Permission, Role
@@ -13,6 +16,10 @@ class AuthManager(BaseManager[User]):
     def __init__(self) -> None:
         super().__init__()
         self.__current_user: User | None = None
+        self.__session_user: contextvars.ContextVar[User | None] = contextvars.ContextVar(
+            f"auth_session_user_{id(self)}", default=None)
+        self.__has_override: contextvars.ContextVar[bool] = contextvars.ContextVar(
+            f"auth_has_override_{id(self)}", default=False)
 
     @property
     def entity_name(self) -> str:
@@ -27,22 +34,44 @@ class AuthManager(BaseManager[User]):
     # ------------------------------------------------------------- phiên
     @property
     def current_user(self) -> User | None:
+        """Người dùng của phiên hiện tại (ưu tiên ContextVar cho Web đa tab)."""
+        if self.__has_override.get():
+            return self.__session_user.get()
         return self.__current_user
 
-    def login(self, username: str, password: str) -> User:
-        """Đăng nhập; sai tài khoản hoặc mật khẩu ném ``AuthenticationError``."""
+    def authenticate(self, username: str, password: str) -> User:
+        """Xác thực tài khoản mà không thay đổi trạng thái phiên toàn cục."""
         user = self.find(username or "")
         if user is None or not user.check_password(password or ""):
             raise AuthenticationError("Sai tên đăng nhập hoặc mật khẩu.")
+        return user
+
+    def login(self, username: str, password: str) -> User:
+        """Đăng nhập phiên mặc định (CLI); sai thông tin ném ``AuthenticationError``."""
+        user = self.authenticate(username, password)
         self.__current_user = user
         return user
 
     def logout(self) -> None:
         self.__current_user = None
 
+    @contextlib.contextmanager
+    def use_user(self, user: User | str | None):
+        """Gắn người dùng theo phạm vi request/sự kiện (an toàn khi nhiều tab cùng chạy)."""
+        target = self.find(user) if isinstance(user, str) and user else (
+            None if isinstance(user, str) else user
+        )
+        token_user = self.__session_user.set(target)
+        token_flag = self.__has_override.set(True)
+        try:
+            yield target
+        finally:
+            self.__session_user.reset(token_user)
+            self.__has_override.reset(token_flag)
+
     def require(self, permission: Permission) -> None:
         """Ném ``PermissionDeniedError`` nếu người dùng hiện tại không có quyền."""
-        user = self.__current_user
+        user = self.current_user
         if user is None:
             raise PermissionDeniedError("Bạn cần đăng nhập để thực hiện thao tác này.")
         if not user.has_permission(permission):
@@ -56,7 +85,8 @@ class AuthManager(BaseManager[User]):
     def delete_user(self, username: str) -> User:
         """Xóa tài khoản: không xóa chính mình và không xóa admin cuối cùng."""
         user = self.get(username)
-        if self.__current_user and user.username == self.__current_user.username:
+        active_user = self.current_user
+        if active_user and user.username == active_user.username:
             raise BusinessRuleError("Không thể xóa tài khoản đang đăng nhập.")
         admins = [u for u in self._items.values() if u.role == Role.ADMIN]
         if user.role == Role.ADMIN and len(admins) <= 1:
@@ -65,7 +95,7 @@ class AuthManager(BaseManager[User]):
 
     def change_password(self, old_password: str, new_password: str) -> None:
         """Đổi mật khẩu cho người dùng đang đăng nhập."""
-        user = self.__current_user
+        user = self.current_user
         if user is None:
             raise PermissionDeniedError("Bạn cần đăng nhập.")
         if not user.check_password(old_password):

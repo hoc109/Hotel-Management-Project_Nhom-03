@@ -1,6 +1,12 @@
 .venv/
+.nicegui/
 __pycache__/
 *.pyc
 data/*.bak
+data/*.db
+data/*.db-wal
+data/*.db-shm
+data/.web_secret
 invoices/*.txt
+invoices/*.pdf
 exports/*.csv

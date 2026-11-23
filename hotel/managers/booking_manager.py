@@ -17,10 +17,10 @@ from hotel.managers.service_manager import ServiceManager
 from hotel.models.booking import Booking
 from hotel.models.discount import DiscountCalculator
 from hotel.models.enums import BookingStatus, RoomStatus
-from hotel.models.room import Room
+from hotel.models.room import Room, RoomFactory
 from hotel.models.service import ServiceUsage
-from hotel.utils.exceptions import BusinessRuleError, DuplicateIdError
-from hotel.utils.formatter import format_date
+from hotel.utils.exceptions import BusinessRuleError, DuplicateIdError, ValidationError
+from hotel.utils.format_utils import format_date
 from hotel.utils.text_utils import fuzzy_contains
 from hotel.utils.validators import validate_date_range, validate_int
 
@@ -75,11 +75,22 @@ class BookingManager(BaseManager[Booking]):
                      exclude_booking_id: str | None = None) -> bool:
         return not self.conflicts(room_id, check_in, check_out, exclude_booking_id)
 
-    def available_rooms(self, check_in: date, check_out: date) -> list[Room]:
+    def available_rooms(self, check_in: date, check_out: date,
+                        room_type: str | None = None,
+                        exclude_booking_id: str | None = None) -> list[Room]:
         """Phòng có thể đặt trong khoảng ngày (không bảo trì, không trùng lịch)."""
         validate_date_range(check_in, check_out)
+        normalized: str | None = None
+        if room_type is not None:
+            normalized = room_type.strip().lower()
+            if not normalized:
+                normalized = None
+            elif normalized not in RoomFactory.room_types():
+                raise ValidationError(f"Loại phòng '{room_type}' không hợp lệ.")
         return [r for r in self.__rooms.list_all()
-                if r.is_bookable() and self.is_room_free(r.room_id, check_in, check_out)]
+                if r.is_bookable()
+                and (normalized is None or r.ROOM_TYPE == normalized)
+                and self.is_room_free(r.room_id, check_in, check_out, exclude_booking_id)]
 
     def active_for_room(self, room_id: str) -> list[Booking]:
         return [b for b in self._items.values() if b.room_id == room_id and b.is_active]
@@ -97,6 +108,114 @@ class BookingManager(BaseManager[Booking]):
         nights = Booking.count_nights(check_in, check_out)
         rate = self.__discount.calculate(nights, self.completed_stays(guest_id, exclude_booking_id))
         return room.calculate_cost(nights), rate
+
+    def quote_breakdown(self, room: Room, guest_id: str, check_in: date, check_out: date,
+                        exclude_booking_id: str | None = None) -> dict:
+        """Chi tiết báo giá có cấu trúc để hiển thị trên CLI và Web UI."""
+        nights = Booking.count_nights(check_in, check_out)
+        stays = self.completed_stays(guest_id, exclude_booking_id)
+        room_cost = room.calculate_cost(nights)
+        discount_details = self.__discount.details(nights, stays)
+        discount_rate = self.__discount.calculate(nights, stays)
+        discount_amount = round(room_cost * discount_rate)
+        return {
+            "nights": nights,
+            "completed_stays": stays,
+            "breakdown": room.cost_breakdown(nights),
+            "room_cost": room_cost,
+            "discount_details": discount_details,
+            "discount_rate": discount_rate,
+            "discount_amount": discount_amount,
+            "total": room_cost - discount_amount,
+        }
+
+    def ready_for_check_in(self, day: date | None = None) -> list[Booking]:
+        """Danh sách đặt phòng 'Đã đặt' có thời gian lưu trú phủ qua ngày ``day``."""
+        target = day or self.today()
+        return self.sort_by(
+            lambda b: (b.check_in, b.booking_id),
+            items=[b for b in self.search_by_status(BookingStatus.BOOKED) if b.covers(target)],
+        )
+
+    def exportable_bookings(self) -> list[Booking]:
+        """Các đặt phòng có thể xuất hóa đơn (tất cả trừ Đã hủy)."""
+        return self.sort_by(
+            lambda b: (b.check_in, b.booking_id),
+            items=[b for b in self._items.values() if b.status != BookingStatus.CANCELLED],
+        )
+
+    def guest_summary(self, guest_id: str) -> dict:
+        """Tổng hợp lịch sử lưu trú, chi tiêu và trạng thái khách thân thiết."""
+        history = self.history_of_guest(guest_id)
+        done = [b for b in history if b.status == BookingStatus.CHECKED_OUT]
+        min_stays = self.__discount.loyalty_min_stays
+        return {
+            "history": history,
+            "total_bookings": len(history),
+            "completed_stays": len(done),
+            "total_spent": sum(b.amount_due for b in done),
+            "is_loyal": len(done) >= min_stays,
+            "loyalty_min_stays": min_stays,
+        }
+
+    def room_board_snapshot(self, day: date | None = None) -> list[dict]:
+        """Ảnh chụp trạng thái phòng cho Sơ đồ phòng (gồm trạng thái suy ra 'Đã đặt trước')."""
+        target = day or self.today()
+        active_by_room: dict[str, list[Booking]] = {}
+        for booking in self._items.values():
+            if booking.is_active:
+                active_by_room.setdefault(booking.room_id, []).append(booking)
+
+        status_labels = {
+            "available": "Trống",
+            "occupied": "Đang ở",
+            "reserved": "Đã đặt trước",
+            "cleaning": "Đang dọn dẹp",
+            "maintenance": "Bảo trì",
+        }
+        board = []
+        for room in self.__rooms.sort_rooms("number"):
+            room_bookings = active_by_room.get(room.room_id, [])
+            staying = next((b for b in room_bookings if b.status == BookingStatus.CHECKED_IN), None)
+            reserved_today = next(
+                (b for b in room_bookings
+                 if b.status == BookingStatus.BOOKED and b.covers(target)),
+                None,
+            )
+            upcoming = sorted(
+                (b for b in room_bookings
+                 if b.status == BookingStatus.BOOKED and b.check_in >= target),
+                key=lambda b: (b.check_in, b.booking_id),
+            )
+            next_booking = reserved_today or (upcoming[0] if upcoming else None)
+
+            if room.status == RoomStatus.MAINTENANCE:
+                display_status = "maintenance"
+            elif room.status == RoomStatus.OCCUPIED:
+                display_status = "occupied"
+            elif room.status == RoomStatus.CLEANING:
+                display_status = "cleaning"
+            elif reserved_today is not None:
+                display_status = "reserved"
+            else:
+                display_status = "available"
+
+            active_booking = staying or reserved_today
+            display_booking = active_booking or next_booking
+            guest = self.__guests.find(display_booking.guest_id) if display_booking else None
+            board.append({
+                "room": room,
+                "status": room.status,
+                "display_status": display_status,
+                "display_label": status_labels[display_status],
+                "active_booking": active_booking,
+                "next_booking": next_booking,
+                "guest_name": guest.full_name if guest else (
+                    display_booking.guest_id if display_booking else ""
+                ),
+                "service_total": active_booking.service_total if active_booking else 0.0,
+            })
+        return board
 
     # ---------------------------------------------------------- kiểm tra chung
     def _check_room_for_stay(self, room: Room, check_in: date, check_out: date,
@@ -168,6 +287,9 @@ class BookingManager(BaseManager[Booking]):
         room = self.__rooms.get(booking.room_id)
         if room.status == RoomStatus.MAINTENANCE:
             raise BusinessRuleError(f"Phòng {room.room_number} đang bảo trì, chưa thể nhận phòng.")
+        if room.status == RoomStatus.CLEANING:
+            raise BusinessRuleError(
+                f"Phòng {room.room_number} đang dọn dẹp, vui lòng xác nhận dọn xong trước khi nhận phòng.")
         if room.status == RoomStatus.OCCUPIED:
             raise BusinessRuleError(f"Phòng {room.room_number} vẫn đang có khách ở.")
         booking.mark_checked_in(today)
@@ -185,7 +307,7 @@ class BookingManager(BaseManager[Booking]):
         return usage
 
     def check_out(self, booking_id: str) -> Booking:
-        """Trả phòng: Đang ở -> Đã trả, phòng về Trống.
+        """Trả phòng: Đang ở -> Đã trả, phòng chuyển sang 'Đang dọn dẹp'.
 
         Tiền phòng giữ nguyên mức đã chốt khi đặt (theo số đêm đã đặt, giá tại
         thời điểm đặt); tỷ lệ giảm giá được tính lại tại thời điểm trả phòng.
@@ -200,7 +322,7 @@ class BookingManager(BaseManager[Booking]):
         booking.mark_checked_out(self.today())
         room = self.__rooms.find(booking.room_id)
         if room is not None:
-            room.status = RoomStatus.AVAILABLE
+            room.status = RoomStatus.CLEANING
         return booking
 
     def discount_details(self, booking: Booking) -> list[tuple[str, float]]:

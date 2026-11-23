@@ -1,28 +1,11 @@
 """Định dạng hiển thị: tiền VNĐ, ngày tháng, bảng dữ liệu và màu chữ."""
 
-from datetime import date
-
 from colorama import Fore, Style
 from tabulate import tabulate
 
-from hotel.utils.validators import DATE_FORMAT
+from hotel.utils.format_utils import format_date, format_money, format_percent
 
 TABLE_FORMAT = "simple_outline"
-
-
-def format_money(amount: float) -> str:
-    """Định dạng tiền Việt Nam: ``1200000`` -> ``"1.200.000 đ"``."""
-    return f"{round(amount):,}".replace(",", ".") + " đ"
-
-
-def format_percent(rate: float) -> str:
-    """``0.155`` -> ``"15.5%"``."""
-    return f"{rate * 100:.1f}%"
-
-
-def format_date(value: date | None) -> str:
-    """Định dạng ngày ``dd/mm/yyyy`` (trả ``"-"`` nếu không có)."""
-    return value.strftime(DATE_FORMAT) if value else "-"
 
 
 def render_table(headers: list[str], rows: list[list], *,

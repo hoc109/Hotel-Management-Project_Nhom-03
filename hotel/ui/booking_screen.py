@@ -33,6 +33,7 @@ class BookingScreen(BaseScreen):
             MenuItem("8", "Xem chi tiết / hóa đơn tạm tính", self.view_detail, p),
             MenuItem("9", "Tìm kiếm đặt phòng", self.search_bookings, p),
             MenuItem("10", "Sắp xếp đặt phòng", self.sort_bookings, p),
+            MenuItem("11", "Xuất hóa đơn chi tiết ra file (.txt)", self.export_invoice, p),
         ]
 
     # --------------------------------------------------------------- tiện ích
@@ -47,18 +48,16 @@ class BookingScreen(BaseScreen):
 
     def _show_quote(self, room, guest_id: str, check_in, check_out,
                     exclude: str | None = None) -> None:
-        nights = Booking.count_nights(check_in, check_out)
-        cost, rate = self._hotel.bookings.quote(room, guest_id, check_in, check_out, exclude)
-        rows = [[label, format_money(amount)] for label, amount in room.cost_breakdown(nights)]
-        rows.append(["Cộng tiền phòng", format_money(cost)])
-        stays = self._hotel.bookings.completed_stays(guest_id, exclude)
-        for name, r in self._hotel.bookings.discount_calculator.details(nights, stays):
+        q = self._hotel.bookings.quote_breakdown(room, guest_id, check_in, check_out, exclude)
+        rows = [[label, format_money(amount)] for label, amount in q["breakdown"]]
+        rows.append(["Cộng tiền phòng", format_money(q["room_cost"])])
+        for name, r in q["discount_details"]:
             rows.append([f"  {name}", format_percent(r)])
-        rows.append([f"Giảm giá ({format_percent(rate)}, tối đa 15%)",
-                     f"-{format_money(round(cost * rate))}" if rate else format_money(0)])
-        rows.append(["TẠM TÍNH (chưa gồm dịch vụ)", format_money(cost - round(cost * rate))])
+        rows.append([f"Giảm giá ({format_percent(q['discount_rate'])}, tối đa 15%)",
+                     f"-{format_money(q['discount_amount'])}" if q["discount_rate"] else format_money(0)])
+        rows.append(["TẠM TÍNH (chưa gồm dịch vụ)", format_money(q["total"])])
         print_table(["Khoản mục", "Số tiền"], rows,
-                    title=f"BÁO GIÁ: phòng {room.room_number} – {nights} đêm", show_count=False)
+                    title=f"BÁO GIÁ: phòng {room.room_number} – {q['nights']} đêm", show_count=False)
 
     def _ask_available_room(self, check_in, check_out, exclude: str | None = None,
                             default: str | None = None):
@@ -162,8 +161,7 @@ class BookingScreen(BaseScreen):
     # ---------------------------------------------------------- 4. Nhận phòng
     def check_in(self) -> None:
         today = self._hotel.today()
-        ready = [b for b in self._hotel.bookings.search_by_status(BookingStatus.BOOKED)
-                 if b.covers(today)]
+        ready = self._hotel.bookings.ready_for_check_in(today)
         show_bookings(self._hotel, ready, title=f"Đặt phòng có thể nhận hôm nay "
                                                 f"({format_date(today)})",
                       empty="Hôm nay không có đặt phòng nào chờ nhận.")
@@ -204,7 +202,8 @@ class BookingScreen(BaseScreen):
             return
         _, invoice, path = self._hotel.check_out(booking.booking_id)
         print(invoice.render())
-        print_success(f"Trả phòng thành công. Hóa đơn đã lưu tại: {path}")
+        print_success(f"Trả phòng thành công. Phòng {booking.room_number} chuyển sang 'Đang dọn dẹp'. "
+                      f"Hóa đơn đã lưu tại: {path}")
 
     # ---------------------------------------------------------- 7. Hiển thị
     def list_bookings(self) -> None:
@@ -217,6 +216,9 @@ class BookingScreen(BaseScreen):
         show_booking_detail(self._hotel, booking)
         if booking.status != BookingStatus.CANCELLED and confirm("Xem hóa đơn?"):
             print(self._hotel.build_invoice(booking.booking_id).render())
+            if confirm("Lưu hóa đơn ra file .txt?"):
+                _, path = self._hotel.export_invoice(booking.booking_id)
+                print_success(f"Đã lưu hóa đơn tại: {path}")
 
     # ----------------------------------------------------------- 9. Tìm kiếm
     def search_bookings(self) -> None:
@@ -265,3 +267,19 @@ class BookingScreen(BaseScreen):
                       title=f"Đặt phòng sắp xếp theo {bookings.SORT_KEYS[criterion][0].lower()} "
                             f"({'giảm dần' if reverse else 'tăng dần'})",
                       empty="Chưa có đặt phòng nào để sắp xếp.")
+
+    # ------------------------------------------------------- 11. Xuất hóa đơn
+    def export_invoice(self) -> None:
+        exportable = self._hotel.bookings.exportable_bookings()
+        show_bookings(self._hotel, exportable,
+                      title="Đặt phòng có thể xuất hóa đơn",
+                      empty="Chưa có đặt phòng nào có thể xuất hóa đơn.")
+        if not exportable:
+            return
+        booking = self._ask_booking(
+            "Mã đặt phòng cần xuất hóa đơn",
+            BookingStatus.BOOKED, BookingStatus.CHECKED_IN, BookingStatus.CHECKED_OUT,
+        )
+        invoice, path = self._hotel.export_invoice(booking.booking_id)
+        print(invoice.render())
+        print_success(f"Đã xuất hóa đơn chi tiết tại: {path}")

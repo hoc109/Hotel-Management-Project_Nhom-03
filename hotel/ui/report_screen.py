@@ -91,6 +91,7 @@ class ReportScreen(BaseScreen):
             ["Tổng số phòng", o["total"]],
             ["Đang ở", o["occupied"]],
             ["Trống", o["available"]],
+            ["Đang dọn dẹp", o["cleaning"]],
             ["Bảo trì", o["maintenance"]],
             ["Tỷ lệ sử dụng / tổng số phòng", format_percent(o["rate_total"])],
             ["Tỷ lệ sử dụng / phòng đang kinh doanh", format_percent(o["rate_operating"])],

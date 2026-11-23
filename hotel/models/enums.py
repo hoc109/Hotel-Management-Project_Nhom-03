@@ -33,11 +33,17 @@ class RoomStatus(_LabeledEnum):
 
     AVAILABLE = "available"
     OCCUPIED = "occupied"
+    CLEANING = "cleaning"
     MAINTENANCE = "maintenance"
 
     @classmethod
     def _labels(cls) -> dict:
-        return {cls.AVAILABLE: "Trống", cls.OCCUPIED: "Đang ở", cls.MAINTENANCE: "Bảo trì"}
+        return {
+            cls.AVAILABLE: "Trống",
+            cls.OCCUPIED: "Đang ở",
+            cls.CLEANING: "Đang dọn dẹp",
+            cls.MAINTENANCE: "Bảo trì",
+        }
 
 
 class BookingStatus(_LabeledEnum):

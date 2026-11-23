@@ -1,6 +1,6 @@
 """Màn hình Quản lý khách hàng."""
 
-from hotel.models.enums import BookingStatus, Permission
+from hotel.models.enums import Permission
 from hotel.models.guest import Guest
 from hotel.ui.base_screen import BaseScreen
 from hotel.ui.menu import MenuItem
@@ -120,11 +120,10 @@ class GuestScreen(BaseScreen):
 
     def guest_history(self) -> None:
         guest = self.ask_existing(self._hotel.guests, "Nhập mã khách hàng")
-        history = self._hotel.bookings.history_of_guest(guest.guest_id)
-        show_bookings(self._hotel, history, title=f"LỊCH SỬ LƯU TRÚ – {guest.full_name}",
+        summary = self._hotel.bookings.guest_summary(guest.guest_id)
+        show_bookings(self._hotel, summary["history"], title=f"LỊCH SỬ LƯU TRÚ – {guest.full_name}",
                       empty="Khách chưa có lượt đặt phòng nào.")
-        done = [b for b in history if b.status == BookingStatus.CHECKED_OUT]
-        print(f"Số lượt đã trả phòng: {len(done)} – Tổng chi tiêu: "
-              f"{format_money(sum(b.amount_due for b in done))}")
-        if len(done) >= 3:
+        print(f"Số lượt đã trả phòng: {summary['completed_stays']} – Tổng chi tiêu: "
+              f"{format_money(summary['total_spent'])}")
+        if summary["is_loyal"]:
             print_success("Khách thân thiết: được giảm thêm 5% tiền phòng cho lượt tiếp theo.")
