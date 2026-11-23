@@ -1,7 +1,8 @@
 """Kiểm thử thống kê, phân quyền, lưu trữ JSON và giao diện nhập liệu/menu."""
 
+import contextlib
 import io
-import json
+import sqlite3
 import unittest
 from contextlib import redirect_stdout
 from unittest.mock import patch
@@ -40,7 +41,8 @@ class ReportTests(HotelTestCase):
     def test_occupancy(self):
         """TC25 – Tỷ lệ phòng đang sử dụng (tổng và trừ phòng bảo trì)."""
         o = self.hotel.reports.occupancy()
-        self.assertEqual((o["total"], o["occupied"], o["maintenance"]), (4, 1, 1))
+        self.assertEqual((o["total"], o["occupied"], o["cleaning"], o["maintenance"],
+                          o["available"]), (4, 1, 1, 1, 1))
         self.assertAlmostEqual(o["rate_total"], 0.25)
         self.assertAlmostEqual(o["rate_operating"], 1 / 3)
 
@@ -101,8 +103,12 @@ class StorageTests(HotelTestCase):
         self.assertEqual(reloaded.rooms.get("R003").status, RoomStatus.OCCUPIED)
 
     def test_corrupt_file_backed_up(self):
+        from hotel.managers.hotel_manager import HotelManager
+        (self.base / "data").mkdir(parents=True, exist_ok=True)
         (self.base / "data" / "rooms.json").write_text("{không phải json", encoding="utf-8")
-        reloaded = self.make_hotel()
+        reloaded = HotelManager(data_dir=self.base / "data", invoice_dir=self.base / "invoices",
+                                export_dir=self.base / "exports", today_provider=lambda: self.today,
+                                backend="json")
         warnings = reloaded.load(seed_if_empty=False)
         self.assertTrue(any("bị lỗi" in w for w in warnings))
         self.assertTrue(list((self.base / "data").glob("rooms*.bak")))
@@ -115,8 +121,12 @@ class StorageTests(HotelTestCase):
         hotel.load()
         self.assertEqual((len(hotel.rooms), len(hotel.guests), len(hotel.bookings)), (8, 6, 10))
         self.assertTrue(hotel.reports.total_revenue()["total"] > 0)
-        data = json.loads((fresh_dir / "data" / "users.json").read_text(encoding="utf-8"))
-        self.assertNotIn("admin123", json.dumps(data))
+        db_path = fresh_dir / "data" / "hotel.db"
+        self.assertTrue(db_path.is_file())
+        with contextlib.closing(sqlite3.connect(db_path)) as conn:
+            rows = conn.execute("SELECT username, password_hash FROM users").fetchall()
+        self.assertEqual(len(rows), 2)
+        self.assertNotIn("admin123", str(rows))
 
 
 class InputAndMenuTests(unittest.TestCase):

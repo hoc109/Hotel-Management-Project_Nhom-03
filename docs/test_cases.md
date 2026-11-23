@@ -4,7 +4,7 @@
 - **Dữ liệu nền** (`tests/helpers.py`):
   - Phòng: R001 – Tiêu chuẩn 101, 500.000 đ; R002 – Cao cấp 201, 1.000.000 đ + phụ phí 200.000 đ/đêm; R003 – Suite 301, 2.000.000 đ + phụ phí 300.000 đ/đêm + quản gia 500.000 đ; R004 – Tiêu chuẩn 102, đang **bảo trì**.
   - Khách: G001 Nguyễn Văn An, G002 Trần Thị Bình. Dịch vụ: S001 Minibar 50.000 đ.
-- **Chạy toàn bộ:** `python -m unittest discover -s tests -t . -v` → **77 test, tất cả ĐẠT**.
+- **Chạy toàn bộ:** `python -m unittest discover -s tests -t . -v` → **106 test (79 test nền + 27 test Phase 1–5), tất cả ĐẠT**.
 
 | Mã TC | Nhóm | Chức năng | Dữ liệu vào / Thao tác | Kết quả mong đợi | Kết quả thực tế | Đánh giá | Unit test |
 |---|---|---|---|---|---|---|---|
@@ -38,10 +38,12 @@
 | TC28 | Menu / nhập liệu | Nhập lại khi sai | Nhập rỗng → `123` → `0901234567` | Báo lỗi 2 lần rồi nhận giá trị đúng; gõ `q` để hủy | Như mong đợi | ✅ Đạt | `test_ask_reprompts_until_valid`, `test_cancel_with_q` |
 | TC29 | Menu | Lựa chọn sai / không đủ quyền | Chọn `9`, `abc`, mục bị khóa, rồi `0` | Báo lỗi, không thoát chương trình; `0` quay lại | Như mong đợi | ✅ Đạt | `test_menu_invalid_choice_then_back` |
 | TC30 | Hợp lệ | Đặt phòng | Deluxe 2 đêm | Trạng thái "Đã đặt"; tạm tính 2.400.000 đ; phòng vẫn "Trống" | Như mong đợi | ✅ Đạt | `test_create_valid_booking` |
+| TC31 | Mở rộng 1 | Lọc phòng trống theo khoảng ngày | `1..3`, `3..5`, `1..1`, lọc `deluxe`/`suite`, loại `"vip"`, ngày trả < nhận | Loại phòng bảo trì & trùng lịch; giữ phòng liền kề; hỗ trợ trong ngày; từ chối đầu vào sai | Như mong đợi | ✅ Đạt | `test_available_rooms_filters_and_validation` |
+| TC32 | Mở rộng 2 | Xuất hóa đơn chi tiết `.txt` | Deluxe đã trả (`B001`), đang ở (`B002`), đã hủy (`B003`) | Tạo file `.txt` chứa tiền phòng + phụ phí DV cao cấp (`HÓA ĐƠN THANH TOÁN` / `HÓA ĐƠN TẠM TÍNH`); từ chối booking đã hủy | Như mong đợi | ✅ Đạt | `test_export_invoice_deluxe_and_rules` |
 
 ## Test bổ sung (không đánh mã TC)
 
-Các test sau cũng nằm trong 77 test tự động:
+Các test sau thuộc nhóm nền ban đầu (79 test đầu):
 
 - **Kế thừa và trừu tượng:** chuỗi kế thừa `SuiteRoom → DeluxeRoom → Room`; không tạo được đối tượng từ lớp trừu tượng `Room`.
 - **Đóng gói:** không gán lại được mã phòng (chỉ đọc).
@@ -49,3 +51,13 @@ Các test sau cũng nằm trong 77 test tự động:
 - **Tài khoản:** mật khẩu được băm (không lưu dạng chữ thường); không xóa được tài khoản đang đăng nhập; đổi mật khẩu.
 - **Xuất CSV:** file có BOM UTF-8 để Excel mở đúng tiếng Việt.
 - **Đặt phòng:** sửa đặt phòng (đổi phòng, đổi ngày); áp dụng ưu đãi khách thân thiết sau 3 lượt; quy tắc nhận phòng; tìm kiếm và sắp xếp đặt phòng.
+
+## Test tự động nâng cấp NiceGUI, SQLite & PDF (Phase 1–5: 27 test)
+
+| File kiểm thử | Số test | Phạm vi kiểm tra chính |
+|---|---|---|
+| `tests/test_phase1_core.py` | 7 | SQLite `PRAGMA foreign_keys = ON`, `journal_mode = WAL`, cascade xóa dịch vụ; tự động migrate `data/*.json` → `hotel.db` an toàn và idempotent; cô lập phiên đa người dùng qua `ContextVar` (`as_user`); quy trình `CHECKED_OUT → CLEANING → AVAILABLE` & quyền Lễ tân; tách `format_utils` khỏi CLI; `RoomFactory.create`; xuất hóa đơn `.pdf` có font Unicode tiếng Việt (`fpdf2`). |
+| `tests/test_phase2_web.py` | 6 | Tham số khởi chạy `web_app.py` (`--host`, `--port`, `--native`, `--no-browser`); `EventBus` subscribe/emit & tự gỡ listener đã ngắt kết nối; sinh/lưu `data/.web_secret`; chặn Open Redirect (`is_safe_redirect`); đăng ký đủ 9 route NiceGUI; cô lập phiên & phân quyền qua `require_login` và `run_action`. |
+| `tests/test_phase3_web.py` | 5 | `available_rooms(..., exclude_booking_id=...)` khi sửa đơn; lọc Sơ đồ phòng đủ 5 trạng thái (`available`, `occupied`, `reserved`, `cleaning`, `maintenance`) + ID phòng trống theo khoảng ngày; lọc đặt phòng theo từ khóa/trạng thái/ngày; render trang `/rooms-grid`, `/bookings` và các Dialog trong `Client` cho cả `admin` và `letan`. |
+| `tests/test_phase4_web.py` | 5 | Lọc Danh mục Phòng (tự hoán đổi min/max giá, tìm mô tả không dấu), Khách hàng (không dấu + khách thân thiết), Dịch vụ, Hóa đơn (`INV-Bxxx`, loại đơn hủy); render các route `/rooms`, `/guests`, `/services`, `/invoices` cho cả `admin` và `letan`. |
+| `tests/test_phase5_web.py` | 4 | Tạo cấu hình ECharts JSON hợp lệ cho biểu đồ doanh thu (theo tháng, lọc năm, 14 ngày) & phân bổ loại phòng (doanh thu, công suất) ở cả trạng thái có dữ liệu lẫn khách sạn rỗng; xác minh `placeholders.py` đã được gỡ bỏ và `/` trỏ tới `dashboard_page`; render `/` cho `admin` (rỗng & đầy đủ) và `letan`; phân quyền xuất CSV UTF-8 BOM qua `run_action`. |

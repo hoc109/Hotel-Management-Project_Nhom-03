@@ -75,6 +75,31 @@ class BookingManagerTests(HotelTestCase):
         free = {r.room_id for r in self.hotel.bookings.available_rooms(self.d(1), self.d(2))}
         self.assertEqual(free, {"R002", "R003"})
 
+    def test_available_rooms_filters_and_validation(self):
+        """TC31 – Lọc phòng trống theo khoảng ngày và loại phòng."""
+        bm = self.hotel.bookings
+        self.hotel.create_booking("B001", "G001", "R001", self.d(1), self.d(3))
+        # Ngày 1..3: R001 trùng lịch, R004 bảo trì -> chỉ còn R002 (deluxe), R003 (suite)
+        self.assertEqual({r.room_id for r in bm.available_rooms(self.d(1), self.d(2))},
+                         {"R002", "R003"})
+        # Liền kề ngày trả phòng (3..5) thì R001 trống
+        self.assertEqual({r.room_id for r in bm.available_rooms(self.d(3), self.d(5))},
+                         {"R001", "R002", "R003"})
+        # Lọc trong ngày (1..1) vẫn loại R001 đang có booking 1..3 và R004 bảo trì
+        self.assertEqual({r.room_id for r in bm.available_rooms(self.d(1), self.d(1))},
+                         {"R002", "R003"})
+        # Lọc theo loại phòng (kể cả viết hoa/khoảng trắng)
+        self.assertEqual([r.room_id for r in bm.available_rooms(self.d(1), self.d(2), " Deluxe ")],
+                         ["R002"])
+        self.assertEqual([r.room_id for r in bm.available_rooms(self.d(1), self.d(2), "suite")],
+                         ["R003"])
+        self.assertEqual(bm.available_rooms(self.d(1), self.d(2), "standard"), [])
+        # Dữ liệu đầu vào không hợp lệ
+        with self.assertRaises(ValidationError):
+            bm.available_rooms(self.d(1), self.d(2), "vip")
+        with self.assertRaises(ValidationError):
+            bm.available_rooms(self.d(3), self.d(2))
+
     def test_full_stay_flow(self):
         """TC22 – Đặt → nhận → dịch vụ → trả phòng, hóa đơn đúng và được lưu."""
         h = self.hotel
@@ -91,6 +116,8 @@ class BookingManagerTests(HotelTestCase):
         self.assertEqual(booking.discount_amount, 370_000)
         self.assertEqual(booking.amount_due, 7_400_000 - 370_000 + 150_000)
         self.assertEqual(booking.status, BookingStatus.CHECKED_OUT)
+        self.assertEqual(h.rooms.get("R003").status, RoomStatus.CLEANING)
+        h.mark_room_cleaned("R003")
         self.assertEqual(h.rooms.get("R003").status, RoomStatus.AVAILABLE)
         self.assertTrue(path.is_file())
         self.assertIn("TỔNG THANH TOÁN", invoice.render())
@@ -135,6 +162,7 @@ class BookingManagerTests(HotelTestCase):
             h.create_booking(f"B00{i + 1}", "G001", "R001", self.today, self.today)
             h.check_in(f"B00{i + 1}")
             h.check_out(f"B00{i + 1}")
+            h.mark_room_cleaned("R001")
         self.today = self.TODAY
         b = h.create_booking("B010", "G001", "R002", self.d(10), self.d(13))
         self.assertEqual(b.discount_rate, 0.10)          # 5% dài ngày + 5% thân thiết
@@ -151,6 +179,39 @@ class BookingManagerTests(HotelTestCase):
         self.assertEqual([b.booking_id for b in bm.sort_bookings("amount", True)], ["B002", "B001"])
         self.assertEqual([b.booking_id for b in bm.bookings_on(self.d(2))], ["B001"])
         self.assertEqual([b.booking_id for b in bm.bookings_on(self.d(0), "check_in")], ["B002"])
+
+    def test_export_invoice_deluxe_and_rules(self):
+        """TC32 – Xuất hóa đơn chi tiết (tiền phòng + phụ phí) ra file .txt theo trạng thái."""
+        h = self.hotel
+        # 1. Phòng Deluxe (R002: 1.000.000/đêm + phụ phí 200.000/đêm), đã trả phòng
+        h.create_booking("B001", "G001", "R002", self.d(0), self.d(2))
+        h.check_in("B001")
+        h.add_service_to_booking("B001", "S001", 2)
+        self.today = self.d(2)
+        h.check_out("B001")
+        invoice, path = h.export_invoice("B001")
+        self.assertTrue(path.is_file())
+        content = path.read_text(encoding="utf-8")
+        self.assertEqual(content, invoice.render())
+        self.assertIn("HÓA ĐƠN THANH TOÁN", content)
+        self.assertIn("Tiền phòng 1.000.000 đ × 2 đêm", content)
+        self.assertIn("Phụ phí DV cao cấp 200.000 đ × 2 đêm", content)
+        self.assertIn("Minibar 2 × 50.000 đ", content)
+        self.assertIn("TỔNG THANH TOÁN", content)
+
+        # 2. Đặt phòng đang ở -> HÓA ĐƠN TẠM TÍNH
+        self.today = self.TODAY
+        h.create_booking("B002", "G002", "R001", self.d(0), self.d(1))
+        h.check_in("B002")
+        _, temp_path = h.export_invoice("B002")
+        self.assertTrue(temp_path.is_file())
+        self.assertIn("HÓA ĐƠN TẠM TÍNH", temp_path.read_text(encoding="utf-8"))
+
+        # 3. Đặt phòng đã hủy -> từ chối xuất hóa đơn
+        h.create_booking("B003", "G002", "R003", self.d(1), self.d(2))
+        h.cancel_booking("B003")
+        with self.assertRaises(BusinessRuleError):
+            h.export_invoice("B003")
 
 
 if __name__ == "__main__":

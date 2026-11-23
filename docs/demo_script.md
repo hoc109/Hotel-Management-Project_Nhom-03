@@ -34,27 +34,29 @@ Ký hiệu: `↵` = nhấn Enter (giữ giá trị mặc định trong `[ ]`); "
 | 13 | **Sắp xếp** theo số phòng tăng dần | `1` → `6` → `2` → `1` | 101, 102, 103, 201… |
 | 14 | **Đa hình** | `1` → `8` → `3` | Cột "Lớp Python" (StandardRoom / DeluxeRoom / SuiteRoom) và `calculate_cost(3)` khác nhau cho từng loại |
 | 15 | Đa hình – tối thiểu 1 đêm | `1` → `8` → `0` | Mọi phòng đều tính "× 1 đêm" |
-| 16 | Tìm khách gần đúng **không dấu** | `0` → `2` → `5` → `2` → `nguyen` | Tìm ra "Nguyễn Văn An" |
-| 17 | Lịch sử khách thân thiết | `2` → `7` → `G001` | 4 lượt đặt; "Khách thân thiết: được giảm thêm 5%…" |
-| 18 | **Đặt phòng** và báo giá | `0` → `3` → `1` → `G001` → `↵` (HN) → nhập ngày HN+3 → `R007` → `↵` → `y` | Bảng phòng trống, báo giá có "Ưu đãi lưu trú dài ngày 5%" và "Ưu đãi khách thân thiết 5%", đặt phòng thành công |
-| 19 | **Chống đặt trùng** | `3` → `1` → `G002` → `↵` → `↵` → nhập `R007` | "Phòng 301 không trống trong thời gian này…", cho nhập lại (gõ `q` để hủy) |
-| 20 | Đặt phòng bảo trì | Trong bước chọn phòng nhập `R006` | Bị từ chối vì phòng không nằm trong danh sách trống |
-| 21 | Nhận / trả cùng ngày = 1 đêm | `3` → `1` → `G002` → `↵` → `↵` → nhập lại ngày HN → `R001` → `↵` → `y` | Báo giá "× 1 đêm" |
-| 22 | **Nhận phòng** | `3` → `4` → `B007` | Danh sách chờ nhận hôm nay; "Nhận phòng thành công… Phòng 202 chuyển sang 'Đang ở'" |
-| 23 | **Dịch vụ phát sinh** | `3` → `5` → `B007` → `S003` → `2` | "Đã thêm: Ăn sáng buffet × 2 = 300.000 đ…" |
-| 24 | **Trả phòng + hóa đơn** | `3` → `6` → `B006` → `y` | Cảnh báo trả sớm, hóa đơn đầy đủ (tiền phòng, giảm giá, dịch vụ, tổng) và đường dẫn file `invoices/INV-B006.txt` |
-| 25 | Hủy bị chặn | `3` → `3` → `B007` | "Đặt phòng B007 đang 'Đang ở' (yêu cầu: Đã đặt)" – cho nhập lại, gõ `q` để thoát |
-| 26 | Sắp xếp đặt phòng theo tổng tiền giảm dần | `3` → `10` → `2` → `2` | Danh sách sắp xếp theo cột Tổng tiền |
-| 27 | **Thống kê doanh thu** | `0` → `5` → `1` | Bảng các lượt đã trả + bảng TỔNG HỢP |
-| 28 | Doanh thu theo loại phòng / theo tháng | `5` → `3`; `5` → `4` → `↵` | Bảng tỷ trọng theo loại; bảng theo tháng |
-| 29 | **Tỷ lệ phòng đang sử dụng** | `5` → `5` | Số phòng đang ở / trống / bảo trì, 2 tỷ lệ % và bảng theo loại phòng |
-| 30 | **Đặt phòng theo ngày** | `5` → `6` → `↵` → `1` | Danh sách khách lưu trú hôm nay |
-| 31 | Xuất CSV | `5` → `7` → `4` (Tất cả) | 3 đường dẫn file trong `exports/` (mở bằng Excel không lỗi font) |
-| 32 | **Phân quyền** | `0` → `7` (đăng xuất) → `letan` / `letan123` → `1` | Các mục Thêm / Sửa / Xóa phòng bị đánh dấu `[Khóa - chỉ Admin]` |
-| 33 | Lễ tân bị từ chối | Chọn `1` | "Bạn không có quyền sử dụng chức năng 'Thêm phòng'." |
-| 34 | Danh sách rỗng | Tìm phòng theo số `999`: `5` → `5` → `999` | "⚠ Không tìm thấy phòng phù hợp." |
-| 35 | Hủy thao tác bằng `q` | Bất kỳ ô nhập nào gõ `q` | "⚠ Đã hủy thao tác." |
-| 36 | **Thoát an toàn** | `0` → `0` → `y` | "Đã lưu dữ liệu." + lời chào tạm biệt |
+| 16 | **Mở rộng 1: Lọc phòng trống theo khoảng ngày** | `1` → `7` → `↵` (HN) → nhập ngày HN+3 → `2` (Cao cấp) | Bảng các phòng Cao cấp còn trống sẵn sàng phục vụ (loại phòng 203 bảo trì và phòng trùng lịch), kèm cột `Dự tính (3 đêm)` |
+| 17 | Tìm khách gần đúng **không dấu** | `0` → `2` → `5` → `2` → `nguyen` | Tìm ra "Nguyễn Văn An" |
+| 18 | Lịch sử khách thân thiết | `2` → `7` → `G001` | 4 lượt đặt; "Khách thân thiết: được giảm thêm 5%…" |
+| 19 | **Đặt phòng** và báo giá | `0` → `3` → `1` → `G001` → `↵` (HN) → nhập ngày HN+3 → `R007` → `↵` → `y` | Bảng phòng trống, báo giá có "Ưu đãi lưu trú dài ngày 5%" và "Ưu đãi khách thân thiết 5%", đặt phòng thành công |
+| 20 | **Chống đặt trùng** | `3` → `1` → `G002` → `↵` → `↵` → nhập `R007` | "Phòng 301 không trống trong thời gian này…", cho nhập lại (gõ `q` để hủy) |
+| 21 | Đặt phòng bảo trì | Trong bước chọn phòng nhập `R006` | Bị từ chối vì phòng không nằm trong danh sách trống |
+| 22 | Nhận / trả cùng ngày = 1 đêm | `3` → `1` → `G002` → `↵` → `↵` → nhập lại ngày HN → `R001` → `↵` → `y` | Báo giá "× 1 đêm" |
+| 23 | **Nhận phòng** | `3` → `4` → `B007` | Danh sách chờ nhận hôm nay; "Nhận phòng thành công… Phòng 202 chuyển sang 'Đang ở'" |
+| 24 | **Dịch vụ phát sinh** | `3` → `5` → `B007` → `S003` → `2` | "Đã thêm: Ăn sáng buffet × 2 = 300.000 đ…" |
+| 25 | **Trả phòng + tự động xuất hóa đơn** | `3` → `6` → `B006` → `y` | Cảnh báo trả sớm, hóa đơn đầy đủ (tiền phòng, giảm giá, dịch vụ, tổng) và đường dẫn file `invoices/INV-B006.txt` |
+| 26 | **Mở rộng 2: Xuất hóa đơn chi tiết theo mã** | `3` → `11` → `B003` | In hóa đơn chi tiết phòng Cao cấp (có `Tiền phòng` + `Phụ phí DV cao cấp` + dịch vụ) và lưu file `invoices/INV-B003.txt` |
+| 27 | Hủy bị chặn | `3` → `3` → `B007` | "Đặt phòng B007 đang 'Đang ở' (yêu cầu: Đã đặt)" – cho nhập lại, gõ `q` để thoát |
+| 28 | Sắp xếp đặt phòng theo tổng tiền giảm dần | `3` → `10` → `2` → `2` | Danh sách sắp xếp theo cột Tổng tiền |
+| 29 | **Thống kê doanh thu** | `0` → `5` → `1` | Bảng các lượt đã trả + bảng TỔNG HỢP |
+| 30 | Doanh thu theo loại phòng / theo tháng | `5` → `3`; `5` → `4` → `↵` | Bảng tỷ trọng theo loại; bảng theo tháng |
+| 31 | **Tỷ lệ phòng đang sử dụng** | `5` → `5` | Số phòng đang ở / trống / bảo trì, 2 tỷ lệ % và bảng theo loại phòng |
+| 32 | **Đặt phòng theo ngày** | `5` → `6` → `↵` → `1` | Danh sách khách lưu trú hôm nay |
+| 33 | Xuất CSV | `5` → `7` → `4` (Tất cả) | 3 đường dẫn file trong `exports/` (mở bằng Excel không lỗi font) |
+| 34 | **Phân quyền** | `0` → `7` (đăng xuất) → `letan` / `letan123` → `1` | Các mục Thêm / Sửa / Xóa phòng bị đánh dấu `[Khóa - chỉ Admin]` |
+| 35 | Lễ tân bị từ chối | Chọn `1` | "Bạn không có quyền sử dụng chức năng 'Thêm phòng'." |
+| 36 | Danh sách rỗng | Tìm phòng theo số `999`: `5` → `5` → `999` | "⚠ Không tìm thấy phòng phù hợp." |
+| 37 | Hủy thao tác bằng `q` | Bất kỳ ô nhập nào gõ `q` | "⚠ Đã hủy thao tác." |
+| 38 | **Thoát an toàn** | `0` → `0` → `y` | "Đã lưu dữ liệu." + lời chào tạm biệt |
 
 > [!TIP]
 > Muốn quay về dữ liệu mẫu ban đầu thì thoát chương trình, xóa thư mục `data/` rồi chạy lại.

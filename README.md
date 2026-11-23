@@ -1,6 +1,10 @@
 # Hệ thống Quản lý Khách sạn (Hotel Management System)
 
-Bài tập lớn – Chủ đề 03. Ứng dụng Console viết bằng Python theo hướng đối tượng (OOP): quản lý phòng Tiêu chuẩn / Cao cấp / Suite, khách hàng, đặt phòng – nhận phòng – trả phòng, dịch vụ phát sinh, hóa đơn, thống kê và phân quyền.
+Bài tập lớn – Chủ đề 03. Hệ thống viết **100% bằng Python** theo hướng đối tượng (OOP): quản lý phòng Tiêu chuẩn / Cao cấp / Suite, khách hàng, đặt phòng – nhận phòng – trả phòng – dọn dẹp (`CLEANING`), dịch vụ phát sinh, hóa đơn `.txt` / `.pdf` Unicode, thống kê biểu đồ trực quan, xuất CSV và phân quyền đa phiên.
+
+Hỗ trợ **song song 2 giao diện** dùng chung tầng nghiệp vụ `HotelManager` và CSDL **SQLite (`data/hotel.db`)**:
+- **Giao diện hiện đại 100% Python (NiceGUI):** chạy trên trình duyệt Web (`http://127.0.0.1:8080`) hoặc cửa sổ Desktop (`--native`).
+- **Giao diện Console CLI (`main.py`):** giữ nguyên 100% menu truyền thống trên terminal.
 
 ## 1. Cài đặt và chạy
 
@@ -11,20 +15,32 @@ cd "c:\Project Python-QLKS"
 python -m venv .venv
 .\.venv\Scripts\activate
 pip install -r requirements.txt
+```
+
+**Chạy giao diện Web / Desktop (NiceGUI):**
+
+```powershell
+python web_app.py              # Mở giao diện Web tại http://127.0.0.1:8080
+python web_app.py --native     # Mở dạng cửa sổ Desktop độc lập (pywebview)
+python web_app.py --port 9000  # Đổi cổng lắng nghe (thêm --no-browser để không tự mở tab)
+```
+
+**Hoặc chạy giao diện Console CLI:**
+
+```powershell
 python main.py
 ```
 
 | Tài khoản mặc định | Mật khẩu | Vai trò |
 |---|---|---|
-| `admin` | `admin123` | Quản trị viên – toàn quyền |
-| `letan` | `letan123` | Lễ tân – phục vụ khách, không được sửa danh mục phòng/dịch vụ, tài khoản, xuất CSV |
+| `admin` | `admin123` | Quản trị viên – toàn quyền (Dashboard, Xuất CSV, Quản lý phòng/dịch vụ/tài khoản) |
+| `letan` | `letan123` | Lễ tân – Sơ đồ phòng, Đặt/Nhận/Trả phòng, Xác nhận đã dọn, Dịch vụ, Hóa đơn, Khách hàng (không sửa phòng/dịch vụ/tài khoản, không xuất CSV) |
 
-- Lần chạy đầu tiên, chương trình tự tạo **dữ liệu mẫu** trong `data/`, với các ngày tính theo hôm nay.
-- Muốn làm lại từ đầu: xóa thư mục `data/` rồi chạy lại.
-- Gõ `q` ở bất kỳ ô nhập nào để hủy thao tác; khi cập nhật, nhấn Enter để giữ giá trị cũ.
-- `Ctrl+C` cũng thoát an toàn: dữ liệu vẫn được lưu trước khi thoát.
+- **Lưu trữ mặc định (`SQLite`):** tự động tạo `data/hotel.db` bật `PRAGMA foreign_keys = ON` và `PRAGMA journal_mode = WAL`. Nếu đã có sẵn dữ liệu cũ `data/*.json` mà chưa có DB (hoặc DB rỗng), hệ thống tự động migrate sang SQLite ngay lần nạp đầu (hoặc chạy thủ công `python -m hotel.storage.migrate`).
+- Lần chạy đầu tiên khi chưa có dữ liệu, chương trình tự tạo **dữ liệu mẫu** với các ngày tính theo hôm nay.
+- Trên Console: gõ `q` ở bất kỳ ô nhập nào để hủy thao tác; khi cập nhật nhấn Enter để giữ giá trị cũ; `Ctrl+C` thoát an toàn.
 
-**Chạy kiểm thử tự động (77 test):**
+**Chạy kiểm thử tự động (106 unit test):**
 
 ```powershell
 python -m unittest discover -s tests -t . -v
@@ -33,17 +49,24 @@ python -m unittest discover -s tests -t . -v
 ## 2. Cấu trúc mã nguồn
 
 ```
-main.py                 Điểm khởi chạy
-hotel/models/           Lớp thực thể: Room (ABC) → StandardRoom, DeluxeRoom → SuiteRoom; Guest;
-                        Booking; Service, ServiceUsage; DiscountPolicy (ABC); Invoice; User (ABC) → Admin, Receptionist
+web_app.py              Điểm khởi chạy giao diện NiceGUI (Web mặc định / --native Desktop)
+main.py                 Điểm khởi chạy giao diện Console CLI
+hotel/models/           Thực thể OOP: Room (ABC) → StandardRoom, DeluxeRoom → SuiteRoom;
+                        Guest; Booking; Service, ServiceUsage; DiscountPolicy (ABC);
+                        Invoice (hỗ trợ .txt và .pdf Unicode via fpdf2); User (ABC) → Admin, Receptionist
 hotel/managers/         Lớp quản lý: BaseManager (ABC, Generic) → Room/Guest/Service/Booking/AuthManager;
-                        ReportManager; HotelManager (Facade: kiểm tra quyền, ràng buộc, tự lưu)
-hotel/storage/          JsonStorage (ghi an toàn, sao lưu file hỏng), seed_data (dữ liệu mẫu)
-hotel/ui/               Menu, BaseScreen và 6 màn hình con, HotelApp
-hotel/utils/            Exception, validators, input_helper, formatter (tabulate, colorama), text_utils
-tests/                  Unit test (unittest)
+                        ReportManager (dashboard_summary, occupancy, revenue, CSV); HotelManager (Facade + RLock)
+hotel/storage/          StorageBackend (ABC), SqliteStorage (WAL + FK + auto-migrate từ JSON),
+                        JsonStorage (RLock), migrate (CLI migrate JSON → SQLite), seed_data
+hotel/web/              Giao diện NiceGUI: state (EventBus, run_action), auth_guard (đa phiên cookie),
+                        layout (App Shell, Topbar, Sidebar theo quyền, Dark/Light mode),
+                        components/ (kpi_card, room_card, booking_dialog, invoice_dialog, confirm_dialog),
+                        pages/ (login, dashboard, room_grid, bookings, rooms, guests, services, invoices, accounts)
+hotel/ui/               Console UI: Menu, BaseScreen và 6 màn hình con, HotelApp
+hotel/utils/            Exception, validators, format_utils (thuần logic), formatter (CLI), input_helper, text_utils
+tests/                  Bộ kiểm thử unittest (106 test cho Console, Core, SQLite, PDF và NiceGUI)
 docs/                   UML, lưu đồ, bảng kiểm thử, kịch bản demo
-data/ invoices/ exports/  Dữ liệu JSON, hóa đơn .txt, báo cáo .csv (sinh ra khi chạy)
+data/ invoices/ exports/  CSDL SQLite (hotel.db), dữ liệu JSON, hóa đơn .txt/.pdf, báo cáo .csv
 ```
 
 ## 3. Đối chiếu yêu cầu của đề
@@ -61,7 +84,7 @@ data/ invoices/ exports/  Dữ liệu JSON, hóa đơn .txt, báo cáo .csv (sin
 | 8. Tìm và sắp xếp phòng | Theo mã, loại, giá, trạng thái; sắp xếp theo giá hoặc số phòng |
 | 9. Thống kê | Doanh thu (tổng, khoảng ngày, loại phòng, tháng), tỷ lệ phòng đang sử dụng, đặt phòng theo ngày |
 | 10. Menu | Nhập lại khi chọn sai, thoát an toàn có xác nhận |
-| Mở rộng (6 chức năng) | Dịch vụ phát sinh · Hóa đơn `.txt` · Đăng nhập phân quyền · Phòng Suite · Giảm giá · Xuất CSV |
+| Mở rộng | **Giao diện Web/Desktop NiceGUI** (Dashboard ECharts, Sơ đồ phòng 5 trạng thái, báo giá realtime, Dark/Light mode) · **CSDL SQLite WAL + FK + auto-migrate JSON** · Trạng thái **Đang dọn dẹp (`CLEANING`)** · Lọc phòng trống theo khoảng ngày (`1 → 7` / Sơ đồ phòng) · Xuất hóa đơn chi tiết **`.txt` & `.pdf` Unicode** (`3 → 6`, `3 → 11`, `/invoices`) · Dịch vụ phát sinh · Đăng nhập đa phiên phân quyền · Phòng Suite · Giảm giá · Xuất CSV |
 
 ## 4. Quy tắc nghiệp vụ chính
 
@@ -71,18 +94,18 @@ data/ invoices/ exports/  Dữ liệu JSON, hóa đơn .txt, báo cáo .csv (sin
   - Cao cấp = (giá + phụ phí dịch vụ) × số đêm.
   - Suite = như Cao cấp + phí quản gia (tính 1 lần).
 - **Chống trùng lịch:** hai lượt đặt cùng phòng bị coi là trùng khi `nhận_A < trả_B` và `nhận_B < trả_A`. Chỉ xét các lượt "Đã đặt" và "Đang ở"; khách mới được nhận phòng đúng ngày khách cũ trả.
-- **Nhận phòng:** chỉ khi hôm nay nằm trong thời gian lưu trú và phòng đang Trống.
+- **Nhận phòng & Dọn phòng:** chỉ cho nhận phòng khi hôm nay nằm trong thời gian lưu trú và phòng đang **Trống**. Khi **Trả phòng**, phòng tự động chuyển sang **Đang dọn dẹp (`CLEANING`)**; Admin hoặc Lễ tân bấm xác nhận đã dọn (`mark_room_cleaned`) để đưa phòng về **Trống**.
 - **Trả phòng:** tính theo số đêm đã đặt; trả sớm vẫn tính đủ, giá được chốt tại thời điểm đặt.
 - **Giảm giá** (cộng dồn, tối đa 15%, chỉ áp lên tiền phòng):
   - Từ 3 đêm giảm 5%, từ 7 đêm giảm 10%.
   - Khách đã có ≥ 3 lượt trả phòng giảm thêm 5%.
-- **Mật khẩu:** băm SHA-256 kèm salt.
+- **Mật khẩu:** băm SHA-256 kèm salt; phiên đăng nhập Web ký cookie bằng `data/.web_secret` kết hợp `ContextVar`.
 
 ## 5. Tài liệu
 
 - [Sơ đồ lớp UML và giải thích quan hệ OOP](docs/uml_class_diagram.md)
 - [Lưu đồ menu và nghiệp vụ](docs/flowchart_menu.md)
-- [Bảng kiểm thử (30 trường hợp)](docs/test_cases.md)
+- [Bảng kiểm thử (106 unit test)](docs/test_cases.md)
 - [Kịch bản demo để chụp màn hình](docs/demo_script.md)
 
 ## 6. Đề xuất chức năng mở rộng tiếp theo
@@ -91,5 +114,4 @@ Các chức năng dưới đây **chưa** được làm trong bài:
 
 - Đặt cọc và thanh toán một phần, hỗ trợ nhiều phương thức thanh toán.
 - Giá phòng theo mùa / cuối tuần (thêm một `PricingPolicy` theo mẫu Strategy).
-- Lưu trữ bằng SQLite thay cho JSON khi dữ liệu lớn.
 - Gửi xác nhận đặt phòng qua email/SMS.
