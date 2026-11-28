@@ -1,4 +1,11 @@
-"""Lớp thực thể (entity) của hệ thống, tách biệt khỏi lớp quản lý."""
+"""Lớp thực thể (entity) của hệ thống, tách biệt khỏi lớp quản lý.
+
+Họ và tên : Đỗ Năng Hiệu
+Chức năng  : F2 – Lớp thực thể OOP
+Mô tả     : Re-export toàn bộ các lớp thực thể (Room, StandardRoom, DeluxeRoom,
+             SuiteRoom, RoomFactory, Guest, Booking, Enum...) giúp các module khác
+             import gọn từ ``hotel.models``.
+"""
 
 from hotel.models.enums import BookingStatus, Permission, Role, RoomStatus
 from hotel.models.room import DeluxeRoom, Room, RoomFactory, StandardRoom, SuiteRoom

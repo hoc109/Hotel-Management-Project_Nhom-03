@@ -1,4 +1,15 @@
-"""Lớp cơ sở cho các màn hình (nhóm chức năng) của giao diện Console."""
+"""Lớp cơ sở cho các màn hình (nhóm chức năng) của giao diện Console.
+
+Họ và tên : Đỗ Năng Hiệu
+Chức năng  : F1 – Khung Menu Console
+Mô tả     : Lớp trừu tượng ``BaseScreen(ABC)`` làm lớp cha cho mọi menu con
+             (RoomScreen, GuestScreen, BookingScreen...).
+             - Mỗi lớp con khai báo ``menu_items()`` → danh sách ``MenuItem``.
+             - ``run()`` tạo đối tượng ``Menu`` rồi chạy vòng lặp; khi quay lại
+               trả ``None`` để menu cha tiếp tục.
+             - Cung cấp tiện ích nhập liệu dùng chung: ``ask_existing()``,
+               ``ask_new_id()`` (kiểm tra trùng mã, gợi ý mã kế tiếp).
+"""
 
 from abc import ABC, abstractmethod
 from collections.abc import Callable

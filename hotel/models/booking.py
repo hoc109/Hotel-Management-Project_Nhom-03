@@ -1,4 +1,18 @@
-"""Lớp thực thể đặt phòng (Booking) và vòng đời trạng thái của nó."""
+"""Lớp thực thể đặt phòng (Booking) và vòng đời trạng thái của nó.
+
+Họ và tên : Đỗ Năng Hiệu
+Chức năng  : F2 – Lớp thực thể OOP
+Mô tả     : Lớp ``Booking`` đại diện cho một lượt đặt phòng của khách, minh họa:
+             - Đóng gói (Encapsulation): mọi thuộc tính đều là private (``__booking_id``,
+               ``__guest_id``, ``__room_id``, ``__status``, ``__services``...);
+               ``services`` trả về bản sao danh sách để tránh sửa trực tiếp từ ngoài.
+             - Quản lý vòng đời trạng thái chặt chẽ:
+               ``BOOKED`` → ``CHECKED_IN`` → ``CHECKED_OUT`` hoặc ``BOOKED`` → ``CANCELLED``.
+               Các hàm chuyển trạng thái kiểm tra điều kiện qua ``_require_status()``,
+               ngăn nhảy cóc trạng thái.
+             - Tính toán số đêm (tối thiểu 1 đêm), kiểm tra giao khoảng thời gian
+               (``overlaps``) và tổng tiền thanh toán (``amount_due``).
+"""
 
 from datetime import date, timedelta
 from typing import Any

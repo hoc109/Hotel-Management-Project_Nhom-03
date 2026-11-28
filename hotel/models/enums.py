@@ -1,4 +1,14 @@
-"""Các kiểu liệt kê (Enum): trạng thái phòng, trạng thái đặt phòng, vai trò, quyền."""
+"""Các kiểu liệt kê (Enum): trạng thái phòng, trạng thái đặt phòng, vai trò, quyền.
+
+Họ và tên : Đỗ Năng Hiệu
+Chức năng  : F1 & F2 – Hỗ trợ phân quyền Menu & Trạng thái thực thể OOP
+Mô tả     : Định nghĩa các Enum dùng chung trong toàn bộ hệ thống:
+             - ``_LabeledEnum``: lớp Enum cơ sở hỗ trợ nhãn tiếng Việt và ``parse()`` an toàn.
+             - ``RoomStatus`` (F2): Trống / Đang ở / Đang dọn dẹp / Bảo trì.
+             - ``BookingStatus`` (F2): Đã đặt / Đang ở / Đã trả / Đã hủy.
+             - ``Role`` & ``Permission`` (F1): vai trò (Admin, Lễ tân) và quyền
+               để ``Menu`` kiểm tra RBAC.
+"""
 
 from enum import Enum
 

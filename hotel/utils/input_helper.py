@@ -1,5 +1,10 @@
 """Các hàm nhập liệu từ bàn phím có kiểm tra, yêu cầu nhập lại khi sai.
 
+Họ và tên : Đỗ Năng Hiệu
+Chức năng  : F1 – Hỗ trợ nhập liệu cho Khung Menu Console
+Mô tả     : Cung cấp các hàm ``ask``, ``ask_int``, ``ask_float``, ``ask_date``,
+             ``ask_choice``, ``confirm``, ``pause`` dùng chung cho mọi màn hình.
+
 Quy ước chung:
 * Gõ ``q`` ở bất kỳ ô nhập nào để hủy thao tác (ném ``InputCancelled``).
 * Với ô có giá trị mặc định (khi cập nhật), nhấn Enter để giữ nguyên.

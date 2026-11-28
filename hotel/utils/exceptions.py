@@ -1,7 +1,10 @@
 """Định nghĩa các ngoại lệ (exception) riêng của hệ thống.
 
-Mọi lỗi nghiệp vụ đều kế thừa từ ``HotelError`` để tầng giao diện
-chỉ cần bắt một loại ngoại lệ và hiển thị thông báo thân thiện.
+Họ và tên : Đỗ Năng Hiệu
+Chức năng  : F1 & F2 – Hỗ trợ bắt lỗi tập trung trong Menu & validate thực thể
+Mô tả     : Mọi lỗi nghiệp vụ đều kế thừa từ ``HotelError`` để tầng giao diện
+             (``Menu._execute``) chỉ cần bắt một loại ngoại lệ và hiển thị thông báo
+             thân thiện. Riêng ``InputCancelled`` tách riêng làm tín hiệu hủy nhập ('q').
 """
 
 

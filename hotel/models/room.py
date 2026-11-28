@@ -1,14 +1,28 @@
 """Lớp phòng: lớp trừu tượng ``Room`` và các loại phòng cụ thể.
 
+Họ và tên : Đỗ Năng Hiệu
+Chức năng  : F2 – Lớp thực thể OOP
+Mô tả     : Định nghĩa hệ thống phân cấp lớp phòng minh họa đầy đủ 4 tính chất OOP:
+             • Trừu tượng (Abstraction): ``Room(ABC)`` khai báo 4 phương thức trừu tượng
+               (``calculate_cost``, ``get_room_type``, ``get_extra_info``, ``cost_breakdown``).
+             • Đóng gói (Encapsulation): thuộc tính ``__room_id``, ``__room_number``,
+               ``__status`` (private – name mangling); ``_price_per_night`` (protected);
+               truy cập qua ``@property`` có kiểm tra dữ liệu.
+             • Kế thừa (Inheritance):
+               - Kế thừa đơn: ``StandardRoom(Room)``, ``DeluxeRoom(Room)``.
+               - Kế thừa nhiều cấp (đa tầng): ``SuiteRoom(DeluxeRoom)`` → ``Room``.
+             • Đa hình (Polymorphism): mỗi lớp con ghi đè ``calculate_cost()``
+               với công thức riêng; cùng một lời gọi cho kết quả khác nhau.
+
 Sơ đồ kế thừa::
 
     Room (ABC)
-    ├── StandardRoom
-    └── DeluxeRoom
-        └── SuiteRoom
+    ├── StandardRoom      ← giá × N đêm
+    └── DeluxeRoom        ← (giá + phụ phí DV) × N đêm
+        └── SuiteRoom     ← (giá + phụ phí DV) × N + phí quản gia (1 lần)
 
-Đa hình: mỗi lớp con ghi đè ``calculate_cost()``, ``get_room_type()``,
-``get_extra_info()``, ``cost_breakdown()`` và ``__str__()``.
+Ngoài ra cung cấp ``RoomFactory`` (Factory Pattern) để tạo đúng lớp con
+từ khóa loại phòng ("standard" / "deluxe" / "suite").
 """
 
 from abc import ABC, abstractmethod
@@ -23,13 +37,16 @@ from hotel.utils.validators import (validate_id, validate_non_negative_money,
 
 
 class Room(ABC):
-    """Lớp cha trừu tượng cho mọi loại phòng.
+    """Lớp cha trừu tượng cho mọi loại phòng (Abstraction + Encapsulation).
 
-    Thuộc tính:
-        - ``__room_id`` (private): mã phòng, chỉ đọc sau khi tạo.
-        - ``__room_number`` (private): số phòng.
-        - ``_price_per_night`` (protected): giá mỗi đêm, lớp con dùng để tính tiền.
-        - ``__status`` (private): trạng thái phòng.
+    ● Trừu tượng: không thể tạo ``Room()`` trực tiếp; bắt buộc lớp con phải
+      cài đặt ``calculate_cost()``, ``get_room_type()``, ``get_extra_info()``,
+      ``cost_breakdown()``.
+    ● Đóng gói:
+      - ``__room_id``       (private)   – mã phòng, chỉ đọc sau khi tạo.
+      - ``__room_number``   (private)   – số phòng, truy cập qua property + setter có validate.
+      - ``_price_per_night`` (protected) – giá mỗi đêm, lớp con truy cập để tính tiền.
+      - ``__status``        (private)   – trạng thái phòng, setter tự parse Enum.
     """
 
     ROOM_TYPE: str = ""  # khóa lưu trong JSON, lớp con bắt buộc khai báo
@@ -46,9 +63,11 @@ class Room(ABC):
         self.status = status
 
     # ------------------------------------------------------------ properties
+    # (Đóng gói: truy cập thuộc tính private qua @property có kiểm tra)
+
     @property
     def room_id(self) -> str:
-        """Mã phòng (chỉ đọc)."""
+        """Mã phòng (chỉ đọc – không có setter → không thể sửa sau khi tạo)."""
         return self.__room_id
 
     @property
@@ -98,9 +117,15 @@ class Room(ABC):
         return self._price_per_night * self._normalize_nights(nights)
 
     # ---------------------------------------------- phương thức trừu tượng
+    # (Abstraction: lớp con BẮT BUỘC ghi đè; không cài → TypeError khi khởi tạo)
+
     @abstractmethod
     def calculate_cost(self, nights: int) -> float:
-        """Tính tổng tiền phòng cho ``nights`` đêm (đa hình)."""
+        """Tính tổng tiền phòng cho ``nights`` đêm.
+
+        Đa hình (Polymorphism): cùng lời gọi ``room.calculate_cost(3)``
+        nhưng StandardRoom, DeluxeRoom, SuiteRoom trả kết quả khác nhau.
+        """
 
     @abstractmethod
     def get_room_type(self) -> str:
@@ -140,7 +165,11 @@ class Room(ABC):
 
 
 class StandardRoom(Room):
-    """Phòng tiêu chuẩn: chỉ tính giá phòng, kèm dịch vụ cơ bản miễn phí."""
+    """Phòng tiêu chuẩn (Kế thừa đơn từ ``Room``).
+
+    - Thuộc tính riêng: ``__basic_service`` (private, dịch vụ miễn phí kèm theo).
+    - Đa hình ``calculate_cost``: chỉ tính tiền phòng cơ bản (giá × số đêm).
+    """
 
     ROOM_TYPE = "standard"
     DEFAULT_BASIC_SERVICE = "Wifi, nước suối"
@@ -191,7 +220,11 @@ class StandardRoom(Room):
 
 
 class DeluxeRoom(Room):
-    """Phòng cao cấp: giá phòng + phụ phí dịch vụ cao cấp mỗi đêm."""
+    """Phòng cao cấp (Kế thừa đơn từ ``Room``).
+
+    - Thuộc tính riêng: ``_extra_service_fee`` (protected, phụ phí DV cao cấp/đêm).
+    - Đa hình ``calculate_cost``: (giá phòng + phụ phí dịch vụ) × số đêm.
+    """
 
     ROOM_TYPE = "deluxe"
 
@@ -245,9 +278,10 @@ class DeluxeRoom(Room):
 
 
 class SuiteRoom(DeluxeRoom):
-    """Phòng Suite (mở rộng): như Deluxe + phí quản gia tính một lần mỗi lượt ở.
+    """Phòng Suite (Kế thừa nhiều cấp: ``Room`` → ``DeluxeRoom`` → ``SuiteRoom``).
 
-    Minh họa kế thừa nhiều cấp: ``Room`` -> ``DeluxeRoom`` -> ``SuiteRoom``.
+    - Thuộc tính riêng: ``__butler_fee`` (private, phí quản gia tính 1 lần/lượt ở).
+    - Đa hình ``calculate_cost``: gọi ``super().calculate_cost(nights)`` (Deluxe) + phí quản gia.
     """
 
     ROOM_TYPE = "suite"
@@ -293,7 +327,10 @@ class SuiteRoom(DeluxeRoom):
 
 
 class RoomFactory:
-    """Factory tạo đối tượng phòng đúng lớp con dựa vào khóa loại phòng."""
+    """Factory Pattern: tạo đúng đối tượng lớp con của ``Room`` dựa vào khóa loại phòng.
+
+    Giúp tầng UI/Manager không cần phụ thuộc trực tiếp vào từng lớp con cụ thể.
+    """
 
     _REGISTRY: dict[str, type[Room]] = {
         StandardRoom.ROOM_TYPE: StandardRoom,

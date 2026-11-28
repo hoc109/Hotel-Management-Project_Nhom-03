@@ -1,4 +1,10 @@
-"""Định dạng hiển thị: tiền VNĐ, ngày tháng, bảng dữ liệu và màu chữ."""
+"""Định dạng hiển thị: tiền VNĐ, ngày tháng, bảng dữ liệu và màu chữ.
+
+Họ và tên : Đỗ Năng Hiệu
+Chức năng  : F1 – Hỗ trợ vẽ bảng và tô màu giao diện Console
+Mô tả     : Sử dụng ``tabulate`` và ``colorama`` để hiển thị bảng dữ liệu,
+             tiêu đề menu, thông báo thành công/lỗi/cảnh báo và làm mờ mục bị khóa quyền.
+"""
 
 from datetime import date
 
