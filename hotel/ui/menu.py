@@ -1,9 +1,19 @@
 """Menu dùng chung cho toàn bộ chương trình (Console Menu Framework).
 
-* Hiển thị danh sách chức năng theo phân cấp (Menu chính, Menu con).
-* Kiểm soát quyền truy cập theo vai trò (RBAC): mục không đủ quyền sẽ bị khóa/làm mờ.
-* Kiểm tra tính hợp lệ khi nhập (nhập sai báo lỗi và yêu cầu nhập lại).
-* Bắt ngoại lệ tập trung (HotelError, InputCancelled) để chương trình không bị gián đoạn hoặc crash.
+Họ và tên : Đỗ Năng Hiệu
+Chức năng  : F1 – Khung Menu Console
+Mô tả     : Module cốt lõi của F1, cung cấp 3 thành phần chính:
+             1. ``MenuSignal`` (Enum): tín hiệu điều khiển luồng (BACK / LOGOUT / EXIT).
+             2. ``MenuItem`` (dataclass): cấu trúc một dòng chức năng (phím, nhãn, action, quyền).
+             3. ``Menu`` (class): engine hiển thị khung menu, vòng lặp tương tác,
+                kiểm soát phân quyền RBAC và bắt ngoại lệ tập trung.
+
+Các tính năng quan trọng:
+* Hiển thị danh sách chức năng theo phân cấp (Menu chính → Menu con).
+* Kiểm soát quyền truy cập theo vai trò (RBAC): mục không đủ quyền bị làm mờ + gắn nhãn [Khóa].
+* Kiểm tra tính hợp lệ khi nhập (nhập sai → báo lỗi → yêu cầu nhập lại).
+* Bắt ngoại lệ tập trung (``HotelError``, ``InputCancelled``) để chương trình
+  không bị gián đoạn hoặc crash.
 """
 
 from collections.abc import Callable

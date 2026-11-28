@@ -1,4 +1,11 @@
-"""Màn hình Quản lý phòng."""
+"""Màn hình Quản lý phòng.
+
+Họ và tên : Đỗ Năng Hiệu
+Chức năng  : F1 & F2 – Menu con Quản lý phòng & Minh họa đa hình OOP
+Mô tả     : Kế thừa ``BaseScreen`` (F1) để hiển thị menu con gồm 9 chức năng
+             quản lý phòng, trong đó mục 8 (``polymorphism_demo``) minh họa trực tiếp
+             tính đa hình ``room.calculate_cost(N)`` trên từng lớp con của ``Room`` (F2).
+"""
 
 from datetime import timedelta
 

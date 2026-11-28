@@ -1,4 +1,15 @@
-"""Lớp thực thể khách hàng."""
+"""Lớp thực thể khách hàng.
+
+Họ và tên : Đỗ Năng Hiệu
+Chức năng  : F2 – Lớp thực thể OOP
+Mô tả     : Lớp ``Guest`` đại diện cho khách hàng lưu trú, minh họa tính
+             đóng gói (Encapsulation):
+             - Toàn bộ thuộc tính (``__guest_id``, ``__full_name``, ``__phone``,
+               ``__id_card``) là private.
+             - ``guest_id`` chỉ đọc (read-only property).
+             - Các thuộc tính còn lại đều có setter kiểm tra hợp lệ qua
+               ``validators`` (họ tên chuẩn hóa, SĐT 10 số, CCCD/hộ chiếu).
+"""
 
 from typing import Any
 
