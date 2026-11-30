@@ -94,6 +94,8 @@ def ask_choice(prompt: str, options: dict[str, str], *, default: Any = _MISSING)
     return ask(prompt, validator=_validator, default=default)
 
 
+# PHẦN CỦA ĐỖ PHÚ ĐẠT - hỗ trợ F5 (hỏi xác nhận trước khi xóa)
+# [F5] Hỏi XÁC NHẬN y/n trước khi xóa; lặp lại cho tới khi hợp lệ, trả False nếu người dùng chọn 'n' hoặc 'q'.
 def confirm(prompt: str) -> bool:
     """Hỏi xác nhận y/n, lặp lại tới khi nhập đúng."""
     while True:

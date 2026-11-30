@@ -39,6 +39,7 @@ class BaseManager(ABC, Generic[T]):
     def _validate_unique(self, item: T, exclude_id: str | None = None) -> None:
         """Kiểm tra các trường duy nhất khác ngoài mã (lớp con ghi đè nếu cần)."""
 
+    # Chuẩn hóa mã định danh: cắt khoảng trắng hai đầu + đổi chữ in hoa (gõ 'r001' vẫn khớp 'R001').
     @staticmethod
     def normalize_id(item_id: str) -> str:
         return str(item_id).strip().upper()
@@ -53,10 +54,12 @@ class BaseManager(ABC, Generic[T]):
         self._items[item_id] = item
         return item
 
+    # [F5] Tìm CHÍNH XÁC đối tượng theo mã; không thấy trả None.
     def find(self, item_id: str) -> T | None:
         """Tìm theo mã chính xác, không thấy trả ``None``."""
         return self._items.get(self.normalize_id(item_id))
 
+    # [F5] Lấy CHÍNH XÁC đối tượng theo mã; không thấy thì ném NotFoundError.
     def get(self, item_id: str) -> T:
         """Lấy theo mã chính xác, không thấy thì ném ``NotFoundError``."""
         item = self.find(item_id)
@@ -88,6 +91,9 @@ class BaseManager(ABC, Generic[T]):
         self._items[self.get_id(old)] = new
         return new
 
+    # PHẦN CỦA ĐỖ PHÚ ĐẠT - F5 (tìm theo mã, kiểm tra ràng buộc, xác nhận trước khi xóa)
+    # Ký hiệu: [F5] chức năng xóa (Delete).
+    # [F5] Xóa đối tượng khỏi danh sách theo mã (sau khi HotelManager đã kiểm tra ràng buộc liên quan).
     def remove(self, item_id: str) -> T:
         """Xóa khỏi danh sách (kiểm tra ràng buộc thực hiện ở HotelManager)."""
         item = self.get(item_id)

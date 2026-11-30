@@ -234,6 +234,9 @@ class HotelManager:
             self._commit("rooms")
             return room
 
+    # PHẦN CỦA ĐỖ PHÚ ĐẠT - F5 (tìm theo mã, kiểm tra ràng buộc, xác nhận trước khi xóa)
+    # Ký hiệu: [F5] chức năng xóa (Delete).
+    # [F5] XÓA PHÒNG. Thứ tự: kiểm tra quyền -> tìm theo mã -> CHẶN xóa nếu còn đặt phòng 'Đã đặt'/'Đang ở' (TC12) -> xóa và lưu.
     def delete_room(self, room_id: str) -> Room:
         """Xóa phòng – không cho xóa khi còn đặt phòng hiệu lực."""
         with self.__lock:
@@ -263,6 +266,8 @@ class HotelManager:
             self._commit("guests")
             return guest
 
+    # PHẦN CỦA ĐỖ PHÚ ĐẠT - F5 (tìm theo mã, kiểm tra ràng buộc, xác nhận trước khi xóa)
+    # [F5] XÓA KHÁCH HÀNG. Thứ tự: kiểm tra quyền -> tìm theo mã -> CHẶN xóa nếu khách còn đặt phòng hiệu lực (TC04) -> xóa và lưu.
     def delete_guest(self, guest_id: str) -> Guest:
         """Xóa khách – không cho xóa khi khách còn đặt phòng hiệu lực."""
         with self.__lock:
@@ -292,6 +297,8 @@ class HotelManager:
             self._commit("services")
             return service
 
+    # PHẦN CỦA ĐỖ PHÚ ĐẠT - F5 (tìm theo mã, xác nhận trước khi xóa)
+    # [F5] XÓA DỊCH VỤ. Thứ tự: kiểm tra quyền -> tìm theo mã -> xóa khỏi danh mục và lưu (hóa đơn cũ vẫn giữ tên và giá lúc dùng).
     def delete_service(self, service_id: str) -> Service:
         """Xóa dịch vụ khỏi danh mục (lượt đã dùng vẫn giữ tên và giá trong booking)."""
         with self.__lock:
@@ -394,6 +401,8 @@ class HotelManager:
             self._commit("users")
             return user
 
+    # PHẦN CỦA ĐỖ PHÚ ĐẠT - F5 (tìm theo mã, kiểm tra ràng buộc, xác nhận trước khi xóa)
+    # [F5] XÓA TÀI KHOẢN. Thứ tự: kiểm tra quyền Quản lý tài khoản -> giao AuthManager kiểm tra tự xóa / Admin cuối -> xóa và lưu.
     def delete_user(self, username: str) -> User:
         with self.__lock:
             self.require(Permission.MANAGE_USERS)

@@ -57,6 +57,8 @@ class RoomManagerTests(HotelTestCase):
         _, warnings = self.hotel.update_room("R001", status="maintenance")
         self.assertTrue(warnings)  # cảnh báo còn đặt phòng sắp tới
 
+    # PHẦN CỦA ĐỖ PHÚ ĐẠT - kiểm thử F5 (xóa phòng và kiểm tra ràng buộc đặt phòng)
+    # [F5] Không xóa phòng đang có đặt phòng hiệu lực; sau khi hủy đặt phòng mới xóa được (TC12).
     def test_delete_room_with_active_booking(self):
         """TC12 – Không xóa phòng đang có đặt phòng hiệu lực."""
         self.hotel.create_booking("B001", "G001", "R001", self.d(1), self.d(3))
@@ -66,6 +68,7 @@ class RoomManagerTests(HotelTestCase):
         self.hotel.delete_room("R001")
         self.assertFalse(self.hotel.rooms.exists("R001"))
 
+    # [F5] Tìm mã phòng không tồn tại khi xóa -> ném NotFoundError.
     def test_delete_missing_room(self):
         with self.assertRaises(NotFoundError):
             self.hotel.delete_room("R999")
@@ -149,6 +152,8 @@ class GuestManagerTests(HotelTestCase):
         with self.assertRaises(ValidationError):
             self.hotel.update_guest("G002", phone="abc")
 
+    # PHẦN CỦA ĐỖ PHÚ ĐẠT - kiểm thử F5 (xóa khách hàng và kiểm tra ràng buộc đặt phòng)
+    # [F5] Khách đang có đặt phòng hiệu lực thì CHẶN xóa; khách không còn đặt phòng thì cho xóa (TC04).
     def test_delete_guest(self):
         """TC04 – Xóa khách: chặn khi còn đặt phòng, cho phép khi không còn."""
         self.hotel.create_booking("B001", "G002", "R001", self.d(0), self.d(1))

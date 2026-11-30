@@ -72,6 +72,9 @@ class ServiceScreen(BaseScreen):
         print_success(f"Đã cập nhật dịch vụ {updated.service_id}.")
         show_services([updated], title="Sau khi cập nhật")
 
+    # PHẦN CỦA ĐỖ PHÚ ĐẠT - F5 (tìm theo mã, xác nhận trước khi xóa)
+    # Ký hiệu: [F5] chức năng xóa (Delete).
+    # [F5] Thao tác xóa dịch vụ: nhập mã -> tìm và hiện thông tin -> hỏi XÁC NHẬN y/n -> xóa.
     def delete_service(self) -> None:
         service = self.ask_existing(self._hotel.services, "Mã dịch vụ cần xóa")
         show_services([service], title="Dịch vụ sẽ bị xóa")

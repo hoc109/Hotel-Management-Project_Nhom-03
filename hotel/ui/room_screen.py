@@ -149,6 +149,9 @@ class RoomScreen(BaseScreen):
         show_rooms([updated], title="Thông tin sau khi cập nhật")
 
     # ---------------------------------------------------------------- 3. Xóa
+    # PHẦN CỦA ĐỖ PHÚ ĐẠT - F5 (tìm theo mã, kiểm tra ràng buộc, xác nhận trước khi xóa)
+    # Ký hiệu: [F5] chức năng xóa (Delete).
+    # [F5] Thao tác xóa phòng: nhập mã -> tìm và hiện thông tin + cảnh báo nếu còn booking -> hỏi XÁC NHẬN y/n -> xóa.
     def delete_room(self) -> None:
         room = self.ask_existing(self._hotel.rooms, "Nhập mã phòng cần xóa")
         show_rooms([room], title="Phòng sẽ bị xóa")

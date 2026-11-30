@@ -92,9 +92,13 @@ class BookingManager(BaseManager[Booking]):
                 and (normalized is None or r.ROOM_TYPE == normalized)
                 and self.is_room_free(r.room_id, check_in, check_out, exclude_booking_id)]
 
+    # PHẦN CỦA ĐỖ PHÚ ĐẠT - hỗ trợ F5 (kiểm tra ràng buộc đặt phòng còn hiệu lực trước khi xóa)
+    # Ký hiệu: [F5] chức năng xóa (Delete).
+    # [F5] Lấy các lượt đặt CÒN HIỆU LỰC ('Đã đặt' hoặc 'Đang ở') của phòng -> căn cứ chặn xóa phòng đang giữ.
     def active_for_room(self, room_id: str) -> list[Booking]:
         return [b for b in self._items.values() if b.room_id == room_id and b.is_active]
 
+    # [F5] Lấy các lượt đặt CÒN HIỆU LỰC ('Đã đặt' hoặc 'Đang ở') của khách hàng -> căn cứ chặn xóa khách.
     def active_for_guest(self, guest_id: str) -> list[Booking]:
         return [b for b in self._items.values() if b.guest_id == guest_id and b.is_active]
 

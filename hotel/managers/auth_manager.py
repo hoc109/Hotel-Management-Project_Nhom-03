@@ -82,6 +82,9 @@ class AuthManager(BaseManager[User]):
     def add_user(self, role: Role | str, username: str, password: str, full_name: str) -> User:
         return self.add(UserFactory.create(role, username, password, full_name))
 
+    # PHẦN CỦA ĐỖ PHÚ ĐẠT - F5 (tìm theo mã, kiểm tra ràng buộc, xóa tài khoản)
+    # Ký hiệu: [F5] chức năng xóa (Delete).
+    # [F5] XÓA TÀI KHOẢN: tìm theo tên đăng nhập -> KHÔNG xóa tài khoản đang đăng nhập và KHÔNG xóa Admin cuối cùng.
     def delete_user(self, username: str) -> User:
         """Xóa tài khoản: không xóa chính mình và không xóa admin cuối cùng."""
         user = self.get(username)

@@ -73,6 +73,9 @@ class GuestScreen(BaseScreen):
         print_success(f"Đã cập nhật khách hàng {updated.guest_id}.")
         show_guests([updated], title="Thông tin sau khi cập nhật")
 
+    # PHẦN CỦA ĐỖ PHÚ ĐẠT - F5 (tìm theo mã, kiểm tra ràng buộc, xác nhận trước khi xóa)
+    # Ký hiệu: [F5] chức năng xóa (Delete).
+    # [F5] Thao tác xóa khách hàng: nhập mã -> tìm và hiện thông tin + cảnh báo ràng buộc -> hỏi XÁC NHẬN y/n -> xóa.
     def delete_guest(self) -> None:
         guest = self.ask_existing(self._hotel.guests, "Nhập mã khách hàng cần xóa")
         show_guests([guest], title="Khách hàng sẽ bị xóa")

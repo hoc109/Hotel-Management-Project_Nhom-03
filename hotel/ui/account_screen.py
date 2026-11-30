@@ -88,6 +88,9 @@ class AccountScreen(BaseScreen):
         user = self._hotel.add_user(role, username, password, full_name)
         print_success(f"Đã tạo tài khoản {user}.")
 
+    # PHẦN CỦA ĐỖ PHÚ ĐẠT - F5 (tìm theo mã, kiểm tra ràng buộc, xác nhận trước khi xóa)
+    # Ký hiệu: [F5] chức năng xóa (Delete).
+    # [F5] Thao tác xóa tài khoản: nhập tên đăng nhập -> hiện thông tin -> hỏi XÁC NHẬN y/n -> gọi xóa.
     def delete_user(self) -> None:
         user = self.ask_existing(self._hotel.auth, "Tên đăng nhập cần xóa")
         show_users([user], title="Tài khoản sẽ bị xóa")

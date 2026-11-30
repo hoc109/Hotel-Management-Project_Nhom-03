@@ -46,6 +46,8 @@ class BaseScreen(ABC):
         return signal if signal != MenuSignal.BACK else None
 
     # ------------------------------------------------------ tiện ích nhập
+    # PHẦN CỦA ĐỖ PHÚ ĐẠT - hỗ trợ F5 (nhập mã và tìm chính xác đối tượng trước khi xóa)
+    # [F5] Nhập mã và tìm CHÍNH XÁC đối tượng đang tồn tại; không thấy thì báo lỗi và cho nhập lại.
     @staticmethod
     def ask_existing(manager: "BaseManager", prompt: str,
                      condition: Callable[[Any], str | None] | None = None) -> Any:
