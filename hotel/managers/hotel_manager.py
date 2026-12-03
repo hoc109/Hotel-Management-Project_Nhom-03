@@ -163,10 +163,17 @@ class HotelManager:
         self._commit()
         return room
 
+
+# F4 - XỬ LÝ CẬP NHẬT THÔNG TIN PHÒNG
+# Kiểm tra quyền, dữ liệu và các điều kiện nghiệp vụ trước khi cập nhật.
     def update_room(self, room_id: str, **changes: Any) -> tuple[Room, list[str]]:
         """Cập nhật phòng. Trả về (phòng mới, cảnh báo)."""
+        # Kiểm tra người dùng có quyền quản lý và cập nhật phòng.
         self.require(Permission.MANAGE_ROOMS)
+
+        # Lấy thông tin phòng hiện tại theo mã phòng.
         room = self.__rooms.get(room_id)
+
         warnings: list[str] = []
         if "status" in changes:
             new_status = RoomStatus.parse(changes["status"])
@@ -184,7 +191,11 @@ class HotelManager:
                         warnings.append(f"Phòng còn các đặt phòng sắp tới: {ids}. "
                                         "Hãy đổi phòng cho khách trước ngày nhận.")
             changes["status"] = new_status.value
+
+        # Chuyển thông tin mới sang RoomManager để thực hiện cập nhật.
         updated = self.__rooms.update(room_id, **changes)
+
+        # Lưu lại dữ liệu sau khi cập nhật thành công.
         self._commit()
         return updated, warnings
 

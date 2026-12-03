@@ -66,15 +66,19 @@ class BaseManager(ABC, Generic[T]):
 
     def exists(self, item_id: str) -> bool:
         return self.normalize_id(item_id) in self._items
-
+    # F4 - HÀM CẬP NHẬT DỮ LIỆU DÙNG CHUNG
+    # Áp dụng cho các đối tượng được quản lý thông qua BaseManager.
     def update(self, item_id: str, **changes: Any) -> T:
         """Cập nhật nguyên tử: dựng đối tượng mới từ dữ liệu cũ + thay đổi.
 
         Nếu bất kỳ trường nào không hợp lệ thì đối tượng cũ giữ nguyên.
         Không cho phép đổi mã định danh.
         """
+        # Bước 1: Lấy đối tượng hiện tại theo mã định danh.
         old = self.get(item_id)
+        # Bước 2: Chuyển dữ liệu cũ thành Dictionary để xử lý.
         data = old.to_dict()
+        # Bước 3: Kiểm tra các trường dữ liệu được yêu cầu cập nhật có hợp lệ không.
         unknown = set(changes) - set(data)
         if unknown:
             raise ValidationError(f"Không có trường: {', '.join(sorted(unknown))}.")
@@ -82,9 +86,13 @@ class BaseManager(ABC, Generic[T]):
         if any(key in changes and self.normalize_id(changes[key]) != self.get_id(old)
                for key in id_fields):
             raise ValidationError(f"Không được thay đổi mã {self.entity_name}.")
+        # Bước 4: Kết hợp thông tin mới với dữ liệu hiện tại.
         data.update(changes)
+        # Bước 5: Tạo lại đối tượng từ dữ liệu sau khi cập nhật.
         new = self.create_from_dict(data)
+        # Bước 6: Kiểm tra các điều kiện dữ liệu duy nhất trước khi thay thế.
         self._validate_unique(new, exclude_id=self.get_id(old))
+        # Bước 7: Thay thế đối tượng cũ bằng đối tượng đã cập nhật.
         self._items[self.get_id(old)] = new
         return new
 

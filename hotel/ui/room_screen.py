@@ -81,11 +81,15 @@ class RoomScreen(BaseScreen):
         show_rooms([room], title="Phòng vừa thêm")
 
     # ----------------------------------------------------------- 2. Cập nhật
+    # ==========================================================
+# F4 - CHỨC NĂNG CẬP NHẬT PHÒNG
+# Chức năng: Tiếp nhận thông tin và thực hiện cập nhật phòng.
+# ==========================================================
     def update_room(self) -> None:
-        room = self.ask_existing(self._hotel.rooms, "Nhập mã phòng cần cập nhật")
+        room = self.ask_existing(self._hotel.rooms, "Nhập mã phòng cần cập nhật")# Bước 1: Nhận mã phòng từ người dùng và tìm phòng cần cập nhật.
         show_rooms([room], title="Thông tin hiện tại")
         print_info("Nhấn Enter để giữ nguyên giá trị trong [ ]; gõ 'q' để hủy.")
-        changes: dict = {}
+        changes: dict = {}# Bước 2: Khởi tạo danh sách các thông tin cần thay đổi.
         number = ask("Số phòng", default=room.room_number,
                      validator=self._unique_number(room.room_id))
         if number != room.room_number:
@@ -123,11 +127,11 @@ class RoomScreen(BaseScreen):
         if not changes:
             print_warning("Không có thay đổi nào.")
             return
-        updated, warnings = self._hotel.update_room(room.room_id, **changes)
+        updated, warnings = self._hotel.update_room(room.room_id, **changes)# Bước 3: Gửi mã phòng và thông tin mới sang HotelManager để xử lý cập nhật.
         print_success(f"Đã cập nhật phòng {updated.room_id}.")
         for warning in warnings:
             print_warning(warning)
-        show_rooms([updated], title="Thông tin sau khi cập nhật")
+        show_rooms([updated], title="Thông tin sau khi cập nhật")# Bước 4: Thông báo kết quả cập nhật cho người dùng.
 
     # ---------------------------------------------------------------- 3. Xóa
     def delete_room(self) -> None:
